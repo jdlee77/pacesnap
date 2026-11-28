@@ -1,14 +1,16 @@
 /* PACE Snap service worker: makes the app work offline.
 
-   RELEASING: change VERSION whenever any file in SHELL changes (or a file is added or removed), and keep SHELL in
-   step with the files the app loads. Browsers only look for an update when the bytes of this file change. A new
-   VERSION gets a new cache, so a release is downloaded whole, never mixed with files from the previous one.
+   RELEASING: after changing any cached file (or this one), run  node scripts/sw-version.mjs --write  and commit
+   sw.js. VERSION is a hash of every SHELL file, and CI (node scripts/sw-version.mjs --check) fails if it is stale
+   or if the app loads a file that SHELL does not list. Browsers only look for an update when the bytes of this
+   file change. A new VERSION gets a new cache, so a release is downloaded whole, never mixed with files from the
+   previous one.
 
    Update flow (see sw-register.js): a new worker installs in the background and then WAITS. The page tells the
    person a new version is ready. Only their click sends SKIP_WAITING, and that tab then reloads. Other open tabs
    are asked to reload, never reloaded for them. If nobody clicks, the new version takes over the next time every
    PACE Snap tab has been closed. Nothing switches code under a session that is being edited. */
-const VERSION = '2026-11-28.1';
+const VERSION = '36d68933691e';
 const PREFIX = 'pacesnap-shell-';       // only caches with this prefix are ever deleted (the origin is shared)
 const CACHE = PREFIX + VERSION;
 const SHELL = [
