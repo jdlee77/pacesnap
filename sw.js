@@ -10,7 +10,7 @@
    person a new version is ready. Only their click sends SKIP_WAITING, and that tab then reloads. Other open tabs
    are asked to reload, never reloaded for them. If nobody clicks, the new version takes over the next time every
    PACE Snap tab has been closed. Nothing switches code under a session that is being edited. */
-const VERSION = '36d68933691e';
+const VERSION = '9770c842ce28';
 const PREFIX = 'pacesnap-shell-';       // only caches with this prefix are ever deleted (the origin is shared)
 const CACHE = PREFIX + VERSION;
 const SHELL = [
@@ -22,6 +22,7 @@ const SHELL = [
   'manifest.webmanifest',
   'vendor/jspdf.umd.min.js',
   'vendor/jspdf.plugin.autotable.min.js',
+  'vendor/pdf-font.js',
   'fonts/barlow-condensed-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-700-normal.woff2',
   'fonts/barlow-condensed-latin-ext-600-normal.woff2',

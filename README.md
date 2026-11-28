@@ -185,7 +185,7 @@ Agency, State and Region plans can import the **public safety contact sheets** t
 | `manifest.webmanifest`, `icons/` | The installable-app manifest and icons. `icons/src/` holds icon sources that aren't served. |
 | `vendor/` | jsPDF, jsPDF-AutoTable and the PDF font, with licences and hashes in `vendor/README.md` |
 | `fonts/` | Self-hosted page fonts, with upstream licences in `fonts/README.md` |
-| `scripts/sw-version.mjs` | Keeps the service worker's cache version in step with the files |
+| `scripts/` | Maintainer tools, not served: `sw-version.mjs` keeps the service worker's cache version in step with the files, and `build-pdf-font.js` rebuilds `vendor/pdf-font.js` |
 | `tests/` | Tests: `tests/run.js` runs `app.js` in Node with a stubbed page, no browser needed |
 | `.github/workflows/ci.yml` | CI |
 
