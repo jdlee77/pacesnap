@@ -251,7 +251,14 @@ const save=()=>{if(RECOVER===TIER)return;try{localStorage.setItem('pace-snap-v5-
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allAssets=()=>ASSETS.concat(S.custom);
-const asset=id=>allAssets().find(a=>a.id===id);
+/* id -> asset lookup, rebuilt when the tier's list or the custom items change (custom ids never clash with built-ins). */
+let AMAP=null,AMK=[];
+const asset=id=>{const c=S.custom;if(!AMAP||AMK[0]!==ASSETS||AMK[1]!==c||AMK[2]!==c.length){AMAP=new Map();ASSETS.forEach(a=>AMAP.set(a.id,a));c.forEach(a=>{if(!AMAP.has(a.id))AMAP.set(a.id,a)});AMK=[ASSETS,c,c.length]}return AMAP.get(id)};
+/* Per-frame memo for view(), drill results and gates(). Only active inside frame(fn) (a render, light() or an export),
+   where the plan does not change; outside a frame every call recomputes. */
+let FRAME=null;
+function frame(fn){if(FRAME)return fn();FRAME=new Map();try{return fn()}finally{FRAME=null}}
+const memo=(k,fn)=>{if(!FRAME)return fn();if(FRAME.has(k))return FRAME.get(k);const v=fn();FRAME.set(k,v);return v};
 const effR=a=>S.rate[a.id]||a.r;
 const invList=()=>allAssets().filter(a=>S.inv[a.id]);
 const activeFns=()=>S.fns.filter(f=>f.on);
@@ -274,17 +281,28 @@ const bw=a=>a.bw??3;
 const conv=a=>a.r.reduce((t,v,i)=>t+v*T().w[i],0);
 const order=set=>set.slice().sort((x,y)=>bw(x)-bw(y)||conv(y)-conv(x));
 const toRungs=set=>set.map(a=>({a:a.id,r:[...a.r],mon:monDefault(a)}));
-function scoreSet(set){const R=toRungs(order(set));
- const solo=R.reduce((t,r)=>t+SCEN.filter(s=>drillRungs([r],s,true).ok).length,0);
- return [SCEN.filter(s=>drillRungs(R,s).ok).length,-set.filter(a=>a.r[1]<2||a.r[3]<2).length,Math.min(2,set.filter(a=>T().prefer.includes(a.id)).length),set.some(a=>bw(a)===1)?1:0,Math.min(2,set.filter(a=>bw(a)<=2).length),solo,set.reduce((t,a)=>t+conv(a),0)]}
+/* Each asset's drill result is fixed per scenario, so it is computed once as two bit masks over SCEN:
+   top = holds as the first rung, low = holds below a rung that failed (only differs for "callers cannot reach the
+   rungs above" triggers). A ladder of assets with no empty rungs holds in scenario s if its first rung's top bit or
+   any later rung's low bit is set. This gives exactly the drillRungs() result for auto-built ladders. */
+function drillMasks(a){const r={a:a.id,r:a.r,mon:monDefault(a)};let top=0,low=0;
+ SCEN.forEach((s,i)=>{if(drillRungs([r],s,false).ok)top|=1<<i;if(drillRungs([r],s,true).ok)low|=1<<i});return{top,low}}
+const bits=m=>{let n=0;while(m){m&=m-1;n++}return n};
+function scoreSet(set,M){const o=order(set);let held=M.get(o[0].id).top;for(let i=1;i<o.length;i++)held|=M.get(o[i].id).low;
+ const solo=o.reduce((t,a)=>t+bits(M.get(a.id).low),0);
+ return [bits(held),-set.filter(a=>a.r[1]<2||a.r[3]<2).length,Math.min(2,set.filter(a=>T().prefer.includes(a.id)).length),set.some(a=>bw(a)===1)?1:0,Math.min(2,set.filter(a=>bw(a)<=2).length),solo,set.reduce((t,a)=>t+conv(a),0)]}
 const better=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]>b[i]}return false};
-let AUTOS={};
+let AUTOS={},AUTOKEY='';
 function computeAuto(type){const inv=invList().filter(a=>suits(a,type)).map(a=>({...a,r:effR(a)}));
+ const M=new Map(inv.map(a=>[a.id,drillMasks(a)]));
  for(let k=Math.min(4,inv.length);k>0;k--){const cs=combos(inv,k);if(!cs.length)continue;
-  let best=null,bs=null;cs.forEach(c=>{const s=scoreSet(c);if(!bs||better(s,bs)){best=c;bs=s}});
+  let best=null,bs=null;cs.forEach(c=>{const s=scoreSet(c,M);if(!bs||better(s,bs)){best=c;bs=s}});
   return{ids:order(best).map(a=>a.id),k,pool:inv.length}}
  return{ids:[],k:0,pool:inv.length}}
-function computeAutos(){AUTOS={};new Set(S.fns.filter(f=>f.on).map(f=>f.type||'any')).forEach(t=>AUTOS[t]=computeAuto(t))}
+/* The auto-built ladders depend only on the tier, the kit (with ratings and custom items' paths) and which function
+   types are on, so they are rebuilt only when that key changes. Tab switches, typing and attestations reuse them. */
+const autoKey=()=>TIER+'|'+[...new Set(activeFns().map(f=>f.type||'any'))].sort().join(',')+'|'+invList().map(a=>[a.id,effR(a).join(''),a.path.join('+'),(a.cond||[]).join('+'),bw(a),a.u||''].join(':')).sort().join(';');
+function computeAutos(){const k=autoKey();if(k===AUTOKEY)return;AUTOKEY=k;AUTOS={};new Set(S.fns.filter(f=>f.on).map(f=>f.type||'any')).forEach(t=>AUTOS[t]=computeAuto(t))}
 const autoOf=fid=>AUTOS[fnType(fid)]||(AUTOS[fnType(fid)]=computeAuto(fnType(fid)));
 const ladderIds=fid=>S.manual[fid]||[0,1,2,3].map(i=>autoOf(fid).ids[i]||'');
 const rungsOf=(ids,f)=>ids.map(id=>{const A=id?asset(id):null;return{a:id,r:A?effR(A):[2,2,2,2],mon:A?(f?monEff(f,id):monDefault(A)):undefined}});
@@ -297,9 +315,10 @@ const ownerOf=(f,id)=>cget('owner',f,id)||'';
 const modeOf=(f,id)=>cget('mode',f,id)??(asset(id)?.m||'');
 const cadOf=(f,id,i)=>cget('cad',f,id)??(id==='runner'?'annually':DEFCAD[i]);
 const trigOf=(f,i)=>cget('trig',f,i)??DEFTRIG[i];
-function view(f){const ids=ladderIds(f);return{ids,L:rungsOf(ids,f),cl:clashes(ids),rows:LEVELS.map((l,i)=>{const id=ids[i],A=id?asset(id):null;
+function view(f){return memo('v|'+f,()=>view0(f))}
+function view0(f){const ids=ladderIds(f);return{ids,L:rungsOf(ids,f),cl:clashes(ids),rows:LEVELS.map((l,i)=>{const id=ids[i],A=id?asset(id):null;
  return{i,l,id,A,mode:A?modeOf(f,id):'',contact:A?contactOf(f,id):'',owner:A?ownerOf(f,id):'',mon:A?monEff(f,id):null,tested:A?((S.tested[f]||NONE)[id]||''):'',r:A?effR(A):[2,2,2,2],cad:A?cadOf(f,id,i):'monthly',trig:i<3?trigOf(f,i):''}})}}
-const drillF=(f,s)=>drillRungs(view(f).L,s);
+const drillF=(f,s)=>memo('d|'+f+'|'+s.id,()=>drillRungs(view(f).L,s));
 const fnSub=f=>T().fnx?`Tier ${f.pri} | RTO ${f.rto||'not set'}`:TYPES[f.type||'any'];
 
 function rationale(ids,i,f){const R=rungsOf(ids,f),A=asset(ids[i]),out=[];
@@ -319,7 +338,8 @@ function gapAdvice(ids,type,f){const R=rungsOf(ids,f);const lost=SCEN.filter(s=>
  const sug=ASSETS.filter(a=>!S.inv[a.id]&&suits(a,type)&&!a.path.some(p=>paths.has(p))&&lost.every(s=>drillRungs([{a:a.id,r:[...a.r],mon:monDefault(a)}],s,true).ok))
   .sort((x,y)=>y.r.reduce((t,v)=>t+v,0)-x.r.reduce((t,v)=>t+v,0)).slice(0,3).map(a=>a.name);
  return{lost:lost.map(s=>s.name),sug}}
-function gates(){const Fs=activeFns(),V=Fs.map(f=>view(f.id));const has=Fs.length>0&&invList().length>0;const full=has&&V.every(v=>filled(v.ids)===4);
+function gates(){return memo('gates',gates0)}
+function gates0(){const Fs=activeFns(),V=Fs.map(f=>view(f.id));const has=Fs.length>0&&invList().length>0;const full=has&&V.every(v=>filled(v.ids)===4);
  const need=fn=>{let m=0;V.forEach(v=>v.rows.forEach(r=>{if(r.A&&!fn(r))m++}));return m};
  const emptyRungs=V.reduce((t,v)=>t+4-filled(v.ids),0);
  const weak=need(r=>r.r[1]>=2&&r.r[3]>=2),nocon=need(r=>r.contact.trim()),nomode=need(r=>r.mode.trim()),noown=T().owner?need(r=>r.owner.trim()):0;
@@ -471,9 +491,11 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include contact details in the CSV (numbers, frequencies, call signs, names, reach-out points). Leave off when compiling plans across organizations.</label>
  <textarea id="out" readonly aria-label="Plan as plain text">${esc(planText())}</textarea></section>`}
 function render(){if(BAD&&BAD.tier===TIER)return showRecovery(BAD.err);
- try{RECOVER=null;curTab();computeAutos();renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners();save()}
+ try{RECOVER=null;curTab();computeAutos();frame(()=>{renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners()});save()}
  catch(e){showRecovery(e)}}
-function light(){if(RECOVER===TIER)return;try{renderStatus();renderMatrix();renderDrill();renderReady()}catch(e){showRecovery(e)}}
+/* Typing redraws the summary sections at most every 150 ms instead of on every keystroke (the input is saved at once). */
+function lightSoon(){clearTimeout(lightSoon.h);lightSoon.h=setTimeout(light,150)}
+function light(){clearTimeout(lightSoon.h);if(RECOVER===TIER)return;try{frame(()=>{renderStatus();renderMatrix();renderDrill();renderReady()})}catch(e){showRecovery(e)}}
 let RECOVERARM=false;
 function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecovery.err;console.error(err);RECOVER=TIER;const t=T(),tierBtns=Object.entries(TIERS).filter(([k])=>k!==TIER).map(([k,v])=>`<button type="button" class="btn sm" data-act="tier" data-id="${esc(k)}">${esc(v.label)} plan</button>`).join('');
  $('onb').hidden=true;$('tierName').textContent='· '+t.label;$('status').innerHTML='<span class="vtag gap">Needs attention</span>';
@@ -625,19 +647,19 @@ function buildSharedPDF(into){
  if(!into)doc.setProperties({title:`How to reach ${who}`,subject:'PACE contact plan',creator:'PACE Snap'});return doc}
 async function exportPDF(btn,kind){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
  try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
- try{if(!invList().length||!activeFns().length)throw new Error('Pick your kit and functions first');const doc=kind==='full'?buildPDF():buildSharedPDF();const nm=(S.who||T().label).replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'');
+ try{if(!invList().length||!activeFns().length)throw new Error('Pick your kit and functions first');const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=(S.who||T().label).replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'');
   doc.save(`${kind==='full'?'PACE-Planning-Report-'+T().label:'How-to-Reach'}-${nm}-${new Date().toISOString().slice(0,10)}.pdf`);toast('PDF downloaded')}
  catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
 async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
  try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
- save();const oT=TIER,oS=S;let doc=null,n=0;
+ save();const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;let doc=null,n=0;
  try{for(const k of Object.keys(TIERS)){let p=null;if(k===oT)p=oS;else{try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)p=cleanPlan(k,JSON.parse(r))}catch(e){}}
    if(!p)continue;TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();
-   if(!invList().length||!activeFns().length)continue;doc=buildSharedPDF(doc);n++}}
+   if(!invList().length||!activeFns().length)continue;doc=frame(()=>buildSharedPDF(doc));n++}}
  catch(e){console.error(e);toast('PDF export failed: '+e.message);doc=null}
- finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;computeAutos();render()}
+ finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK;render()}
  if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${new Date().toISOString().slice(0,10)}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF`)}
  else if(!n)toast('No plans to export yet. Build at least one first.');
  const b2=btn&&document.getElementById(btn.id);if(b2){b2.disabled=false}}
@@ -826,7 +848,7 @@ function wzBody(){const T_=T();
   <div class="wzcard"><b>Take it with you</b><div class="row g8"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="saveFile">Save progress</button><button type="button" class="btn" data-act="csv">Export CSV</button></div><span class="muted fs125">The shared plan is what you give to others. Save progress lets you continue later or on another device.</span></div>
   <div class="wzcard"><b>Now test it</b><ol><li>Make a real two-way contact on each rung, starting with the lowest.</li><li>Write the date in "Last tested" and repeat on the schedule you set.</li><li>Print a copy and keep it where you can find it without power or network.</li></ol></div>
   <div class="wzcard"><b>What next?</b><span class="muted fs13">The same flow works for a Unit, Agency, State or Region plan: pick a tier at the top of the full app. Use <b>Guided setup</b> any time to come back here.</span></div>`}}}
-function wzRender(){if(RECOVER===TIER){$('onb').hidden=true;return}try{wzRender0()}catch(e){showRecovery(e)}}
+function wzRender(){if(RECOVER===TIER){$('onb').hidden=true;return}try{frame(wzRender0)}catch(e){showRecovery(e)}}
 function wzRender0(){const st=WZ[ONB],last=ONB===WZ.length-1,card=$('onbC'),old=$('onbB');const top=old?old.scrollTop:0;
  card.innerHTML=`<div class="wzh0"><div class="row jsb g8"><span class="mstep">Step ${ONB+1} of ${WZ.length} · ${st.n}</span><button type="button" class="btn sm" data-act="onbClose">Save and exit</button></div><h2 id="onbT">${st.t}</h2><div class="wzp" role="progressbar" aria-valuemin="1" aria-valuemax="${WZ.length}" aria-valuenow="${ONB+1}"><i></i></div></div>
  <div class="wzb" id="onbB">${wzBody()}</div>
@@ -919,8 +941,8 @@ function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('Th
  Object.keys(mem).forEach(k=>{try{localStorage.setItem('pace-snap-v5-'+k,JSON.stringify(mem[k]))}catch(e){}});
  TIER=own(mem,o.tier)?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`+(skip?`, skipped ${skip} that could not be opened`:''))}
 /* Dry run: build the plan text and CSV for a cleaned plan in memory, so a file that would break the app is never stored. */
-function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS;try{TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();planText();buildCSV(true);return true}
- catch(e){console.error(e);return false}finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA}}
+function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;try{TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();planText();buildCSV(true);return true}
+ catch(e){console.error(e);return false}finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK}}
 /* Spreadsheet formula guard (OWASP): prefix ' to every cell that starts with = + - @ TAB or CR, phone numbers included,
    so Excel never evaluates one (it would turn +1-503-555-0123 into -1180). The partner importer removes it again (unguard). */
 function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
@@ -1004,7 +1026,7 @@ const ACT={
  ppDel:d=>{const i=+d.idx;if(PPDEL!==i){PPDEL=i;render();clearTimeout(ACT.ph);ACT.ph=setTimeout(()=>{PPDEL=-1;render()},5000);return}PPDEL=-1;const p=ppList().splice(i,1)[0];render();toast((p?p.org:'Partner')+' removed')},
  monOk:d=>{monSet(d.f,d.id);render()},
  monTrig:d=>{const o=monSet(d.f,d.id);const df=monDefault(asset(d.id));const cur=o.t||[...df.t];o.t=cur.includes(d.e)?cur.filter(x=>x!==d.e):[...cur,d.e];o.m='trig';if(o.rd===undefined)o.rd=df.rd||'15 minutes';render()},
- copy:()=>{const ta=$('out');try{navigator.clipboard.writeText(ta.value).then(()=>toast('Plan copied'),()=>{ta.select();toast('Selected. Press Ctrl/Cmd+C')})}catch(e){ta.select();toast('Selected. Press Ctrl/Cmd+C')}},
+ copy:()=>{const ta=$('out');ta.value=planText();try{navigator.clipboard.writeText(ta.value).then(()=>toast('Plan copied'),()=>{ta.select();toast('Selected. Press Ctrl/Cmd+C')})}catch(e){ta.select();toast('Selected. Press Ctrl/Cmd+C')}},
  clearSample:()=>{S=fresh();SAMPLEARM=false;render();window.scrollTo({top:0});toast('Sample cleared. Your plan is empty.')},
  recoverExport:()=>{let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}dl(`PACE-Snap-${slug(T().label)}-raw-data-${new Date().toISOString().slice(0,10)}.json`,raw||JSON.stringify(S),'application/json');toast('Raw data downloaded')},
  recoverReset:()=>{if(!RECOVERARM){RECOVERARM=true;showRecovery();clearTimeout(ACT.vh);ACT.vh=setTimeout(()=>{RECOVERARM=false;if(RECOVER===TIER)showRecovery()},5000);return}
@@ -1018,7 +1040,7 @@ const CHG={
  fntype:t=>{const f=S.fns[+t.dataset.idx];f.type=t.value;delete S.manual[f.id];render()},
  fnpri:t=>{S.fns[+t.dataset.idx].pri=+t.value;render()}};
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){if(a.type!=='checkbox')e.preventDefault();ACT[a.dataset.act](a.dataset,a)}});
-document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');if(k.some(x=>BADKEY.has(x)||x===''))return;let o=S;for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=='object')o[k[i]]=dict();o=o[k[i]]}o[k[k.length-1]]=t.value;save();light()});
+document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');if(k.some(x=>BADKEY.has(x)||x===''))return;let o=S;for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=='object')o[k[i]]=dict();o=o[k[i]]}o[k[k.length-1]]=t.value;save();lightSoon()});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg)CHG[t.dataset.chg](t);else if(t.dataset.rer)render()});
 document.addEventListener('keydown',e=>{if($('onb').hidden)return;if(e.key==='Escape')onbClose();else if(e.key==='Tab'){const f=[...$('onbC').querySelectorAll('button,input,select')];if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i===f.length-1)){e.preventDefault();f[0].focus()}}});
 $('onb').addEventListener('click',e=>{if(e.target===$('onb'))onbClose()});
