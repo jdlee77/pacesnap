@@ -472,7 +472,8 @@ function planText(){const Fs=activeFns();let t=`HOW TO REACH ${S.who||'(name)'} 
  if(altList().length){t+='\nBACKUP METHODS (any order)\n';altList().forEach(x=>{t+=`  - ${altLine(x)}\n`})}
  t+='\nWHEN WE START LISTENING\n';listenRows().forEach(r=>{t+=`${r[0]}:\n`;r[1].forEach(x=>{t+=`  - ${itemLine(x)}\n`})});
  t+=`\nReadiness: ${gates().map(g=>`${g.k} ${g.ok?'PASS':'OPEN'}`).join(' | ')}\n`;return t}
-const PDF_LIBS=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
+/* Self-hosted copies (see vendor/README.md): jsPDF 4.2.1 and jspdf-autotable 5.0.9. Loaded on first PDF export only. */
+const PDF_LIBS=['vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js'];
 const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 async function loadPdfLibs(){if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(PDF_LIBS[0]);if(!window.jspdf.jsPDF.API.autoTable)await loadScript(PDF_LIBS[1])}
 const pdfSafe=s=>String(s??'').replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[←-⇿✓✕]/g,'').replace(/[^\x00-\xFF]/g,'?');
@@ -602,14 +603,14 @@ function buildSharedPDF(into){
   doc.text('Keep a printed copy where you can find it without power or network. Built with PACE Snap. Framework: NCSWIC PACE guidance (2023).',M,H-28);doc.text(`Page ${p-p0+1} of ${n-p0+1}`,W-M,H-28,{align:'right'})}
  if(!into)doc.setProperties({title:`How to reach ${who}`,subject:'PACE contact plan',creator:'PACE Snap'});return doc}
 async function exportPDF(btn,kind){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Connect to the internet and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
  try{if(!invList().length||!activeFns().length)throw new Error('Pick your kit and functions first');const doc=kind==='full'?buildPDF():buildSharedPDF();const nm=(S.who||T().label).replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'');
   doc.save(`${kind==='full'?'PACE-Planning-Report-'+T().label:'How-to-Reach'}-${nm}-${new Date().toISOString().slice(0,10)}.pdf`);toast('PDF downloaded')}
  catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
 async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Connect to the internet and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
  save();const oT=TIER,oS=S;let doc=null,n=0;
  try{for(const k of Object.keys(TIERS)){let p=null;if(k===oT)p=oS;else{try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)p=cleanPlan(k,JSON.parse(r))}catch(e){}}
    if(!p)continue;TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();
@@ -703,7 +704,7 @@ function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',
   doc.text('Contains non-public numbers. Public safety use only. Built with PACE Snap.',M,H-28);doc.text(`Page ${pg} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`Private-sector partner directory - ${who}`,subject:'24/7 non-public partner contacts',creator:'PACE Snap'});return doc}
 async function exportPPPDF(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Connect to the internet and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
  try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.')}catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 let PPDEL=-1;
