@@ -19,9 +19,9 @@ const MONLAB={always:'Always (24/7)',hours:'Business hours only',trig:'When trig
 const OFF=new Set(['night']);
 const DEFT=['nocontact','eoc'];
 const MONOVR={desk:{m:'hours'},home:{m:'hours'},runner:{m:'trig',t:['nocontact','eoc']}};
-function monDefault(a){const o=MONOVR[a.id];if(o)return{m:o.m,t:o.t||[],rd:'15 minutes',sched:''};return (a.bw??3)<=1?{m:'always',t:[],rd:'',sched:''}:{m:'trig',t:[...DEFT],rd:'15 minutes',sched:''}}
-function monEff(f,id){const sv=(S.mon[f]||{})[id];return{...monDefault(asset(id)),...(sv||{}),confirmed:!!sv}}
-function monSet(f,id){S.mon[f]=S.mon[f]||{};return S.mon[f][id]=S.mon[f][id]||{}}
+function monDefault(a){const o=own(MONOVR,a.id)?MONOVR[a.id]:null;if(o)return{m:o.m,t:o.t||[],rd:'15 minutes',sched:''};return (a.bw??3)<=1?{m:'always',t:[],rd:'',sched:''}:{m:'trig',t:[...DEFT],rd:'15 minutes',sched:''}}
+function monEff(f,id){const sv=(S.mon[f]||NONE)[id];return{...monDefault(asset(id)),...(sv||{}),confirmed:!!sv}}
+function monSet(f,id){if(!okId(f)||!okId(id))return{};S.mon[f]=S.mon[f]||dict();return S.mon[f][id]=S.mon[f][id]||{}}
 function monShort(m){if(!m)return'';if(m.m==='always')return'Monitored 24/7';if(m.m==='hours')return'Business hours only';if(m.m==='sched')return'Scheduled: '+(m.sched||'(add schedule)');return'When: '+((m.t||[]).map(e=>EVN[e]).join(', ')||'(add a trigger)')+(m.rd?' | ready in '+m.rd:'')}
 function isMon(R,sc,upper){const m=R.mon;if(!m||m.m==='always')return true;if(m.m==='hours'||m.m==='sched')return !OFF.has(sc.id);
  return (m.t||[]).some(e=>e==='nocontact'?upper:e==='eoc')}
@@ -230,13 +230,20 @@ const TIERS={
 };
 
 /* ================= state ================= */
-let TIER='personal';try{TIER=localStorage.getItem('pace-snap-tier')||'personal'}catch(e){}if(!TIERS[TIER])TIER='personal';
+/* Safety helpers. Plans come from localStorage and from save files people pass around, so every id is checked
+   (safe charset, never __proto__/prototype/constructor) and every map keyed by an id has no prototype. */
+const BADKEY=new Set(['__proto__','prototype','constructor']);
+const own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k);
+const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(s)&&!BADKEY.has(s);
+const dict=()=>Object.create(null);
+const NONE=Object.freeze(Object.create(null));
+let TIER='personal';try{TIER=localStorage.getItem('pace-snap-tier')||'personal'}catch(e){}if(!own(TIERS,TIER))TIER='personal';
 const T=()=>TIERS[TIER];
 let S,SCEN,ASSETS;
-const fresh=()=>({sample:false,who:'',by:'',base:'',partners:[],
- fns:JSON.parse(JSON.stringify(T().fns)),inv:{},custom:[],alts:[],manual:{},rate:{},contact:{},owner:{},mode:{},mon:{},tested:{},cad:{},trig:{},attest:{acc:false,suit:false},tab:T().fns[0].id});
+const fresh=(k=TIER)=>{const t=TIERS[k];return{sample:false,who:'',by:'',base:'',partners:[],
+ fns:JSON.parse(JSON.stringify(t.fns)),inv:dict(),custom:[],alts:[],manual:dict(),rate:dict(),contact:dict(),owner:dict(),mode:dict(),mon:dict(),tested:dict(),cad:dict(),trig:dict(),attest:{acc:false,suit:false},tab:t.fns[0].id}};
 function loadState(){SCEN=T().scen;ASSETS=T().assets;let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}
- try{S=Object.assign(fresh(),raw?JSON.parse(raw):{})}catch(e){S=fresh()}}
+ try{S=raw?cleanPlan(TIER,JSON.parse(raw)):fresh()}catch(e){S=fresh()}}
 const save=()=>{try{localStorage.setItem('pace-snap-v5-'+TIER,JSON.stringify(S));localStorage.setItem('pace-snap-tier',TIER)}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -281,14 +288,14 @@ const rungsOf=(ids,f)=>ids.map(id=>{const A=id?asset(id):null;return{a:id,r:A?ef
 const clashes=ids=>{const out=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){const A=ids[i]&&asset(ids[i]),B=ids[j]&&asset(ids[j]);if(!A||!B)continue;
  const sh=A.id===B.id?['same asset']:A.path.filter(p=>B.path.includes(p)).map(p=>PATHS[p]);if(sh.length)out.push({i,j,sh})}return out};
 const filled=ids=>ids.filter(Boolean).length;
-const cget=(o,f,id)=>(S[o][f]||{})[id];
+const cget=(o,f,id)=>(S[o][f]||NONE)[id];
 const contactOf=(f,id)=>cget('contact',f,id)||'';
 const ownerOf=(f,id)=>cget('owner',f,id)||'';
 const modeOf=(f,id)=>cget('mode',f,id)??(asset(id)?.m||'');
 const cadOf=(f,id,i)=>cget('cad',f,id)??(id==='runner'?'annually':DEFCAD[i]);
 const trigOf=(f,i)=>cget('trig',f,i)??DEFTRIG[i];
 function view(f){const ids=ladderIds(f);return{ids,L:rungsOf(ids,f),cl:clashes(ids),rows:LEVELS.map((l,i)=>{const id=ids[i],A=id?asset(id):null;
- return{i,l,id,A,mode:A?modeOf(f,id):'',contact:A?contactOf(f,id):'',owner:A?ownerOf(f,id):'',mon:A?monEff(f,id):null,tested:A?((S.tested[f]||{})[id]||''):'',r:A?effR(A):[2,2,2,2],cad:A?cadOf(f,id,i):'monthly',trig:i<3?trigOf(f,i):''}})}}
+ return{i,l,id,A,mode:A?modeOf(f,id):'',contact:A?contactOf(f,id):'',owner:A?ownerOf(f,id):'',mon:A?monEff(f,id):null,tested:A?((S.tested[f]||NONE)[id]||''):'',r:A?effR(A):[2,2,2,2],cad:A?cadOf(f,id,i):'monthly',trig:i<3?trigOf(f,i):''}})}}
 const drillF=(f,s)=>drillRungs(view(f).L,s);
 const fnSub=f=>T().fnx?`Tier ${f.pri} | RTO ${f.rto||'not set'}`:TYPES[f.type||'any'];
 
@@ -334,7 +341,7 @@ function summary(){const Fs=activeFns();const inv=invList().length;
  return{pips,held,ironclad:inv>0&&held===SCEN.length&&full,none:inv<2}}
 
 /* ================= render ================= */
-const pathChips=a=>a.path.map(p=>`<span class="chip path">${PATHS[p]}</span>`).join('')+(a.cond||[]).map(c=>`<span class="chip">${CONDS[c]}</span>`).join('')+(a.u&&a.u.length<3?`<span class="chip">${a.u.split('').map(c=>({v:'voice',d:'data',a:'alerts'}[c])).join(' + ')}</span>`:'');
+const pathChips=a=>a.path.map(p=>`<span class="chip path">${esc(PATHS[p])}</span>`).join('')+(a.cond||[]).map(c=>`<span class="chip">${esc(CONDS[c])}</span>`).join('')+(a.u&&a.u.length<3?`<span class="chip">${a.u.split('').map(c=>({v:'voice',d:'data',a:'alerts'}[c])).join(' + ')}</span>`:'');
 function renderStatus(){const s=summary(),G=gates();const n=SCEN.length-s.held;
  $('status').innerHTML=`<span class="vtag ${s.none?'none':s.ironclad?'ok':'gap'}">${s.none?'Pick your kit':s.ironclad?'Ironclad':n+' gap'+(n===1?'':'s')}</span>
  <span class="pips" title="${s.held} of ${SCEN.length} drills held">${s.pips.map((p,i)=>`<span class="pip ${p?'ok':''}" title="${esc(SCEN[i].name)}"></span>`).join('')}</span>
@@ -366,7 +373,7 @@ function renderKit(){const groups=[...new Set(allAssets().map(a=>a.g))];const ty
  <p class="muted">${T().kitIntro} Blue tags are the path each asset rides. Grey tags are what it needs to work.</p>
  ${!invList().length?`<div class="flag warn">Your kit is empty. Select what you carry and can operate, and the plan builds itself.</div>`:''}
  <div class="kitsum"><b>${invList().length}</b> selected${invList().length?' <button type="button" class="btn sm" data-act="clearKit">Clear kit</button>':''}${invList().length?' · usable distinct paths: '+types.map(ty=>`${ty==='any'?'all functions':TYPES[ty].split(' /')[0].toLowerCase()} <b>${(AUTOS[ty]||{k:0}).k}</b>`).join(', '):''}${types.some(ty=>invList().length&&(AUTOS[ty]||{k:0}).k<4)?' <span class="flag warn">A full ladder needs four</span>':''}</div></section>
- ${groups.map((g,gi)=>`<section class="card inv-group"><h3>${g}</h3><div class="assets">${allAssets().filter(a=>a.g===g).map(a=>`<div class="astw"><button type="button" class="asset" data-act="inv" data-id="${a.id}" aria-pressed="${!!S.inv[a.id]}"><span class="nm">${esc(a.name)}<span class="ck">${S.inv[a.id]?'✓ In kit':'+ Add'}</span></span><span class="nt">${esc(a.note)}</span><span class="tags">${pathChips(a)}</span></button>${S.custom.some(c=>c.id===a.id)?`<button type="button" class="btn sm" data-act="delAsset" data-id="${a.id}" aria-label="Remove ${esc(a.name)} from the kit list">Remove your item</button>`:''}</div>`).join('')}</div>${addForm(gi,g)}</section>`).join('')}
+ ${groups.map((g,gi)=>`<section class="card inv-group"><h3>${esc(g)}</h3><div class="assets">${allAssets().filter(a=>a.g===g).map(a=>`<div class="astw"><button type="button" class="asset" data-act="inv" data-id="${esc(a.id)}" aria-pressed="${!!S.inv[a.id]}"><span class="nm">${esc(a.name)}<span class="ck">${S.inv[a.id]?'✓ In kit':'+ Add'}</span></span><span class="nt">${esc(a.note)}</span><span class="tags">${pathChips(a)}</span></button>${S.custom.some(c=>c.id===a.id)?`<button type="button" class="btn sm" data-act="delAsset" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from the kit list">Remove your item</button>`:''}</div>`).join('')}</div>${addForm(gi,g)}</section>`).join('')}
  <section class="card"><h3>Add a new module</h3><p class="muted">For gear that fits none of the groups above.</p>
   ${addForm('new','')}</section>`}
 function addForm(gi,g){return `<details class="addit"><summary>${g?'Add an item to '+esc(g):'Add a module and its first item'}</summary>
@@ -376,7 +383,7 @@ function addForm(gi,g){return `<details class="addit"><summary>${g?'Add an item 
   <div class="row">${Object.entries(CONDS).map(([k,v])=>`<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="cc-${gi}" value="${k}"> needs ${v}</label>`).join('')}</div>
   <div><button type="button" class="btn sm" data-act="addAsset" data-gi="${gi}">Add to kit</button></div></details>`}
 function tabsHTML(){return `<div class="tabs" role="tablist">${activeFns().map(f=>{const v=view(f.id);const ok=filled(v.ids)===4&&!v.cl.length;
- return `<button type="button" role="tab" data-act="tab" data-id="${f.id}" aria-selected="${f.id===curTab()}"><span class="dot ${v.cl.length?'bad':ok?'ok':''}"></span>${esc(f.name)}</button>`}).join('')}</div>`}
+ return `<button type="button" role="tab" data-act="tab" data-id="${esc(f.id)}" aria-selected="${f.id===curTab()}"><span class="dot ${v.cl.length?'bad':ok?'ok':''}"></span>${esc(f.name)}</button>`}).join('')}</div>`}
 function renderPlan(){const t=T();
  if(!invList().length||!activeFns().length){$('plan').innerHTML=`<section class="card"><h2><span class="n">3</span>How others reach you</h2><div class="flag warn">${!activeFns().length?'Turn on at least one function in section 1.':'Select at least two assets in your kit. The plan builds itself as soon as you do.'}</div></section>`;return}
  const f=curTab(),fo=fnById(f);const v=view(f);const manual=!!S.manual[f];const au=autoOf(f);const gap=gapAdvice(v.ids,fo.type||'any',f);
@@ -384,30 +391,30 @@ function renderPlan(){const t=T();
  <p class="muted">One ladder per reason: four ways to reach you, on four distinct paths, in the order callers should try them. Put the contact details others will use, and say when you are listening on each.</p>
  <div class="tip"><b>Auto-build weighting.</b> ${t.wNote}</div>
  ${tabsHTML()}
- <div class="row" style="gap:8px"><h3 style="flex:1 1 200px">${esc(fo.name)}</h3><span class="chip">${fnSub(fo)}</span></div>
+ <div class="row" style="gap:8px"><h3 style="flex:1 1 200px">${esc(fo.name)}</h3><span class="chip">${esc(fnSub(fo))}</span></div>
  <div class="autobar ${manual?'':'auto'}"><span>${manual?'<b>Customized ladder.</b> You changed this function\'s rungs.':'<b>Auto-built from your kit.</b> Change any rung to customize.'}</span>${manual?'<button type="button" class="btn sm" data-act="resetAuto">Reset to auto</button>':''}</div>
- ${t.ro?`<label class="fld">Reach-out point outside the impact area<input type="text" id="ro-${f}" data-bind="fns.${S.fns.findIndex(x=>x.id===f)}.ro" value="${esc(fo.ro||'')}" placeholder="e.g. Neighboring state EOC duty officer, 555-0100"></label>`:''}
+ ${t.ro?`<label class="fld">Reach-out point outside the impact area<input type="text" id="ro-${esc(f)}" data-bind="fns.${S.fns.findIndex(x=>x.id===f)}.ro" value="${esc(fo.ro||'')}" placeholder="e.g. Neighboring state EOC duty officer, 555-0100"></label>`:''}
  ${au.k<4&&!manual?`<div class="flag warn">Your kit has only ${au.k} mutually distinct path${au.k===1?'':'s'} suited to this function${fo.type&&fo.type!=='any'?' ('+TYPES[fo.type].toLowerCase()+')':''}. Add more in section 2.</div>`:''}
  <div class="rungs">${v.rows.map(r=>{const bad=v.cl.filter(c=>c.i===r.i||c.j===r.i);const why=r.A?rationale(v.ids,r.i,f):null;
   const pool=invList().filter(a=>suits(a,fo.type||'any')||a.id===r.id);
   return `<div class="rung ${bad.length?'clash':''} ${r.A?'':'empty'}"><span class="lvl ${r.l.c}">${r.l.k}</span><div class="body">
    <div class="hd"><b>${r.l.name}</b><span>${r.l.blurb}</span></div>
    <div class="fields">
-    <label class="fld">Asset<select id="a-${f}-${r.i}" data-chg="swap" data-i="${r.i}"><option value="">${r.A?'(Empty this rung)':'Choose from your kit'}</option>${pool.map(a=>`<option value="${a.id}" ${r.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
-    <label class="fld">Mode<input type="text" id="m-${f}-${r.i}" data-bind="mode.${f}.${r.id}" value="${esc(r.mode)}" placeholder="Voice, SMS, email…" ${r.A?'':'disabled'}></label>
-    <label class="fld">How others reach you<input type="text" id="c-${f}-${r.i}" data-bind="contact.${f}.${r.id}" value="${esc(r.contact)}" placeholder="Number, frequency, talkgroup, call sign" ${r.A?'':'disabled'}></label>
-    ${t.owner?`<label class="fld">Answered by (who monitors it)<input type="text" id="o-${f}-${r.i}" data-bind="owner.${f}.${r.id}" value="${esc(r.owner)}" placeholder="Name or role" ${r.A?'':'disabled'}></label>`:''}
+    <label class="fld">Asset<select id="a-${esc(f)}-${r.i}" data-chg="swap" data-i="${r.i}"><option value="">${r.A?'(Empty this rung)':'Choose from your kit'}</option>${pool.map(a=>`<option value="${esc(a.id)}" ${r.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label class="fld">Mode<input type="text" id="m-${esc(f)}-${r.i}" data-bind="mode.${esc(f)}.${esc(r.id)}" value="${esc(r.mode)}" placeholder="Voice, SMS, email…" ${r.A?'':'disabled'}></label>
+    <label class="fld">How others reach you<input type="text" id="c-${esc(f)}-${r.i}" data-bind="contact.${esc(f)}.${esc(r.id)}" value="${esc(r.contact)}" placeholder="Number, frequency, talkgroup, call sign" ${r.A?'':'disabled'}></label>
+    ${t.owner?`<label class="fld">Answered by (who monitors it)<input type="text" id="o-${esc(f)}-${r.i}" data-bind="owner.${esc(f)}.${esc(r.id)}" value="${esc(r.owner)}" placeholder="Name or role" ${r.A?'':'disabled'}></label>`:''}
    </div>
    ${r.A?monBlock(f,r):''}
    ${r.A?`<div class="row" style="gap:4px">${pathChips(r.A)}</div>
-   <div class="pc">${RATE.map((rt,k)=>`<div class="pcrow ${t.w[k]>1?'wt':''}"><span class="lb">${rt[0]}${t.w[k]>1?' ×'+t.w[k]:''}<small>${rt[1]}</small></span><span class="seg" role="group" aria-label="${rt[0]}">${[1,2,3].map(n=>`<button type="button" data-act="rate" data-id="${r.id}" data-k="${k}" data-v="${n}" aria-pressed="${r.r[k]===n}">${n}</button>`).join('')}</span></div>`).join('')}</div>`:''}
-   ${bad.filter(c=>c.j===r.i).map(c=>`<div class="flag bad">Shares <b>${c.sh.join(', ')}</b> with ${LEVELS[c.i].name}. If that path fails, both rungs fail.</div>`).join('')}
+   <div class="pc">${RATE.map((rt,k)=>`<div class="pcrow ${t.w[k]>1?'wt':''}"><span class="lb">${rt[0]}${t.w[k]>1?' ×'+t.w[k]:''}<small>${rt[1]}</small></span><span class="seg" role="group" aria-label="${rt[0]}">${[1,2,3].map(n=>`<button type="button" data-act="rate" data-id="${esc(r.id)}" data-k="${k}" data-v="${n}" aria-pressed="${r.r[k]===n}">${n}</button>`).join('')}</span></div>`).join('')}</div>`:''}
+   ${bad.filter(c=>c.j===r.i).map(c=>`<div class="flag bad">Shares <b>${esc(c.sh.join(', '))}</b> with ${LEVELS[c.i].name}. If that path fails, both rungs fail.</div>`).join('')}
    ${why?`<details class="why" open><summary>Why this rung</summary><ul>${why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
   </div></div>
   ${r.i<3?`<div class="trig"><span class="arrow"><span class="lvl sm ${r.l.c}">${r.l.k}</span>→<span class="lvl sm ${LEVELS[r.i+1].c}">${LEVELS[r.i+1].k}</span> Callers try ${LEVELS[r.i+1].name} if…</span>
-   <input type="text" id="tr-${f}-${r.i}" data-bind="trig.${f}.${r.i}" value="${esc(r.trig)}" aria-label="Trigger from ${r.l.name}">
-   ${r.A?`<label class="fld" style="max-width:240px">Test ${esc(r.A.name)}<select id="t-${f}-${r.i}" data-chg="cad" data-id="${r.id}" data-i="${r.i}">${Object.keys(CAD).map(k=>`<option value="${k}" ${r.cad===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></label>`:''}</div>`:''}`}).join('')}</div>
- ${gap?`<div class="flag bad">This ladder is still lost in: <b>${gap.lost.join(', ')}</b>.${gap.sug.length?` Adding any one of these would close it: ${gap.sug.join(', ')}.`:''}</div>`:'<div class="flag good">This ladder holds in every drill.</div>'}
+   <input type="text" id="tr-${esc(f)}-${r.i}" data-bind="trig.${esc(f)}.${r.i}" value="${esc(r.trig)}" aria-label="Trigger from ${r.l.name}">
+   ${r.A?`<label class="fld" style="max-width:240px">Test ${esc(r.A.name)}<select id="t-${esc(f)}-${r.i}" data-chg="cad" data-id="${esc(r.id)}" data-i="${r.i}">${Object.keys(CAD).map(k=>`<option value="${k}" ${r.cad===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></label>`:''}</div>`:''}`}).join('')}</div>
+ ${gap?`<div class="flag bad">This ladder is still lost in: <b>${esc(gap.lost.join(', '))}</b>.${gap.sug.length?` Adding any one of these would close it: ${esc(gap.sug.join(', '))}.`:''}</div>`:'<div class="flag good">This ladder holds in every drill.</div>'}
  </section>${altsHTML()}`}
 const altList=()=>{S.alts=S.alts||[];return S.alts.filter(x=>S.inv[x.id]&&asset(x.id))};
 const altLine=x=>`${asset(x.id).name}${x.contact?` (${x.contact})`:''}${x.note?` - ${x.note}`:''}`;
@@ -415,14 +422,14 @@ function altsHTML(){S.alts=S.alts||[];const used=new Set(S.alts.map(x=>x.id));co
  return `<section class="card"><h3>Backup methods <span class="chip">${altList().length}</span></h3>
  <p class="muted">Extra ways to reach you that are not on a P/A/C/E ladder: a second or third carrier, a spare radio, another email. They stay out of the ladders and drills, and appear as one short list in the shared plan.</p>
  ${S.alts.map((x,i)=>asset(x.id)&&S.inv[x.id]?`<div class="altrow"><b>${esc(asset(x.id).name)}</b><label class="fld">How others reach you<input type="text" id="ac-${i}" data-bind="alts.${i}.contact" value="${esc(x.contact||'')}" placeholder="Number, address, call sign"></label><label class="fld">Note<input type="text" id="an-${i}" data-bind="alts.${i}.note" value="${esc(x.note||'')}" placeholder="e.g. Verizon, covers the coast"></label><button type="button" class="btn sm" data-act="altDel" data-idx="${i}" aria-label="Remove ${esc(asset(x.id).name)}">Remove</button></div>`:'').join('')}
- ${pool.length?`<div class="row" style="gap:8px"><label class="fld" style="flex:1 1 220px">Add from your kit<select id="altpick"><option value="">Choose a method</option>${pool.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="altAdd">Add</button></div>`:'<p class="muted">Every kit item is already listed.</p>'}</section>`}
+ ${pool.length?`<div class="row" style="gap:8px"><label class="fld" style="flex:1 1 220px">Add from your kit<select id="altpick"><option value="">Choose a method</option>${pool.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="altAdd">Add</button></div>`:'<p class="muted">Every kit item is already listed.</p>'}</section>`}
 function monBlock(f,r){const m=r.mon;
- return `<div class="mon ${m.confirmed?'':'sugg'}"><div class="monhd"><span class="eyebrow">When you are listening</span>${m.confirmed?'':`<span class="chip">Suggested</span><button type="button" class="btn sm" data-act="monOk" data-f="${f}" data-id="${r.id}">Accept</button>`}</div>
- <div class="fields"><label class="fld">Monitoring<select id="mon-${f}-${r.i}" data-chg="mon" data-id="${r.id}">${Object.entries(MONLAB).map(([k,v])=>`<option value="${k}" ${m.m===k?'selected':''}>${v}</option>`).join('')}</select></label>
- ${m.m==='trig'?`<label class="fld">Ready within<input type="text" id="rd-${f}-${r.i}" data-bind="mon.${f}.${r.id}.rd" value="${esc(m.rd||'')}" placeholder="e.g. 15 minutes"></label>`:''}
- ${m.m==='sched'?`<label class="fld">Schedule<input type="text" id="sc-${f}-${r.i}" data-bind="mon.${f}.${r.id}.sched" value="${esc(m.sched||'')}" placeholder="e.g. Net 0800 and 1600 daily"></label>`:''}
- <label class="fld">Last tested<input type="text" id="lt-${f}-${r.i}" data-bind="tested.${f}.${r.id}" value="${esc(r.tested)}" placeholder="YYYY-MM-DD"></label></div>
- ${m.m==='trig'?`<div><div class="muted" style="font-size:12.5px;margin-bottom:4px">You start listening when (all hazards):</div><div class="evs" role="group" aria-label="You start listening when">${TRIG_EVENTS.map(e=>`<button type="button" class="ev" data-act="monTrig" data-f="${f}" data-id="${r.id}" data-e="${e.id}" aria-pressed="${(m.t||[]).includes(e.id)}">${e.name}</button>`).join('')}</div></div>`:''}</div>`}
+ return `<div class="mon ${m.confirmed?'':'sugg'}"><div class="monhd"><span class="eyebrow">When you are listening</span>${m.confirmed?'':`<span class="chip">Suggested</span><button type="button" class="btn sm" data-act="monOk" data-f="${esc(f)}" data-id="${esc(r.id)}">Accept</button>`}</div>
+ <div class="fields"><label class="fld">Monitoring<select id="mon-${esc(f)}-${r.i}" data-chg="mon" data-id="${esc(r.id)}">${Object.entries(MONLAB).map(([k,v])=>`<option value="${k}" ${m.m===k?'selected':''}>${v}</option>`).join('')}</select></label>
+ ${m.m==='trig'?`<label class="fld">Ready within<input type="text" id="rd-${esc(f)}-${r.i}" data-bind="mon.${esc(f)}.${esc(r.id)}.rd" value="${esc(m.rd||'')}" placeholder="e.g. 15 minutes"></label>`:''}
+ ${m.m==='sched'?`<label class="fld">Schedule<input type="text" id="sc-${esc(f)}-${r.i}" data-bind="mon.${esc(f)}.${esc(r.id)}.sched" value="${esc(m.sched||'')}" placeholder="e.g. Net 0800 and 1600 daily"></label>`:''}
+ <label class="fld">Last tested<input type="text" id="lt-${esc(f)}-${r.i}" data-bind="tested.${esc(f)}.${esc(r.id)}" value="${esc(r.tested)}" placeholder="YYYY-MM-DD"></label></div>
+ ${m.m==='trig'?`<div><div class="muted" style="font-size:12.5px;margin-bottom:4px">You start listening when (all hazards):</div><div class="evs" role="group" aria-label="You start listening when">${TRIG_EVENTS.map(e=>`<button type="button" class="ev" data-act="monTrig" data-f="${esc(f)}" data-id="${esc(r.id)}" data-e="${e.id}" aria-pressed="${(m.t||[]).includes(e.id)}">${e.name}</button>`).join('')}</div></div>`:''}</div>`}
 function monSummary(){const rows=new Map();activeFns().forEach(f=>view(f.id).rows.forEach(r=>{if(!r.A)return;const k=r.id+'|'+r.contact;if(!rows.has(k))rows.set(k,{A:r.A,contact:r.contact,mon:r.mon,owner:r.owner,fns:[]});rows.get(k).fns.push(f.name)}));return[...rows.values()]}
 const itemLine=x=>`${x.A.name}${x.contact?` (${x.contact})`:''}${x.mon.m==='trig'&&x.mon.rd?` | ready in ${x.mon.rd}`:''}${x.mon.m==='sched'&&x.mon.sched?` | ${x.mon.sched}`:''}`;
 function listenRows(){const it=monSummary();
@@ -453,7 +460,7 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  const G=gates(),ready=G.every(g=>g.ok);const tests=schedule();
  $('ready').innerHTML=`<section class="card"><h2><span class="n">5</span>Ready for testing</h2>
  <div class="ready ${ready?'yes':'no'}"><span class="big">${G.filter(g=>g.ok).length}/${G.length}</span><div style="flex:1;min-width:200px"><b>${ready?'Ready for testing':'Not ready for testing yet'}</b><p class="muted">${ready?'Run the first test below with your far end, then share the PDF.':'Each open gate below says what is missing. A PDF exported now is marked Draft.'}</p></div><button type="button" class="btn pri" data-act="pdf">Download shared plan</button></div>
- <div class="gates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${g.k}</b><small>${g.d}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${g.miss}</div>`:''}${g.att?`<label class="row" style="gap:6px;margin-top:6px;font-size:13px"><input type="checkbox" id="att-${g.att}" data-act="attest" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I've confirmed this</label>${!g.ok&&S.attest[g.att]&&g.miss?`<div class="miss">${g.miss}</div>`:''}`:''}</div></div>`).join('')}</div></section>
+ <div class="gates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>`:''}${g.att?`<label class="row" style="gap:6px;margin-top:6px;font-size:13px"><input type="checkbox" id="att-${g.att}" data-act="attest" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I've confirmed this</label>${!g.ok&&S.attest[g.att]&&g.miss?`<div class="miss">${esc(g.miss)}</div>`:''}`:''}</div></div>`).join('')}</div></section>
  <section class="card"><h3>First tests</h3><p class="muted">Dated from today by each rung's cadence. A test means a real two-way exchange with your far end, not a signal check.</p>
  <div class="tw"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${t.d.toISOString().slice(0,10)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
  <section class="card"><h3>Share</h3><p class="muted">The <b>shared plan</b> is the one to give to others: how to reach you and when you are listening. The <b>planning report</b> adds the drills, gates, and reasoning for your own files.</p>
@@ -726,7 +733,7 @@ const WZ=[
  {n:'Share',t:'Share it and test it'}];
 const wzTip=h=>`<div class="wztip"><b>Mindset.</b> ${h}</div>`;
 const wzUsed=()=>{const m=new Map();activeFns().forEach(f=>view(f.id).rows.forEach(r=>{if(!r.A)return;if(!m.has(r.id))m.set(r.id,{A:r.A,fns:[]});m.get(r.id).fns.push(f)}));return[...m.values()]};
-const wzFirst=(o,u)=>{for(const f of u.fns){const v=o==='c'?contactOf(f.id,u.A.id):((S.tested[f.id]||{})[u.A.id]||'');if(v)return v}return ''};
+const wzFirst=(o,u)=>{for(const f of u.fns){const v=o==='c'?contactOf(f.id,u.A.id):((S.tested[f.id]||NONE)[u.A.id]||'');if(v)return v}return ''};
 function contactHint(A){const p=A.path;
  if(p.some(x=>['att','vz','tmo','wire'].includes(x)))return 'Phone number, e.g. 503-555-0123';
  if(p.some(x=>['iridium','msat','starlink','geo'].includes(x)))return 'Satellite number, device name or account';
@@ -759,46 +766,46 @@ function wzBody(){const T_=T();
  case 3:{const groups=[...new Set(allAssets().map(a=>a.g))],inv=invList(),paths=new Set(inv.flatMap(a=>a.path)).size;
   return `<p>Check <b>only what you really carry and can operate today</b>. The kit starts empty on purpose, so the plan reflects reality and not wishes.</p>
   <div class="wzmeter ${paths>=4?'ok':''}"><b>${inv.length}</b> in your kit, on <b>${paths}</b> different path${paths===1?'':'s'}. ${paths>=4?'That is enough for a full four-rung ladder.':`You need methods on at least four different paths. Add ${4-paths} more.`}</div>
-  ${groups.map(g=>`<div><h4 class="wzh">${esc(g)}</h4><div class="assets">${allAssets().filter(a=>a.g===g).map(a=>`<button type="button" class="asset" data-act="wzInv" data-id="${a.id}" aria-pressed="${!!S.inv[a.id]}"><span class="nm">${esc(a.name)}<span class="ck">${S.inv[a.id]?'✓ In kit':'+ Add'}</span></span><span class="nt">${esc(a.note)}</span><span class="tags">${pathChips(a)}</span></button>`).join('')}</div></div>`).join('')}
+  ${groups.map(g=>`<div><h4 class="wzh">${esc(g)}</h4><div class="assets">${allAssets().filter(a=>a.g===g).map(a=>`<button type="button" class="asset" data-act="wzInv" data-id="${esc(a.id)}" aria-pressed="${!!S.inv[a.id]}"><span class="nm">${esc(a.name)}<span class="ck">${S.inv[a.id]?'✓ In kit':'+ Add'}</span></span><span class="nt">${esc(a.note)}</span><span class="tags">${pathChips(a)}</span></button>`).join('')}</div></div>`).join('')}
   <details class="addit"><summary>Something not listed? Add your own</summary><div class="grid2"><label class="fld">Item name<input type="text" id="w-cn" placeholder="e.g. Spare Verizon hotspot"></label><label class="fld">Module<select id="w-cg">${groups.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label><label class="fld">Path it rides<select id="w-cp">${Object.entries(PATHS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label class="fld">Mode<input type="text" id="w-cm" placeholder="Voice, text, data"></label><label class="fld">It needs<select id="w-cc"><option value="">Nothing special</option>${Object.entries(CONDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><div><button type="button" class="btn sm" data-act="wzAddAsset">Add to kit</button></div></details>
   ${wzTip('Count the <b>paths</b>, not the devices. Three phones on one carrier are still one path.')}`}
  case 4:{const inv=invList();
   return `<p>Every method is scored on four checks, 1 (weak) to 3 (strong). The plan builder uses your scores, so be honest. Your worst day is the test.</p>
   <div class="wz4"><div><b>Power</b> battery or generator, and fuel</div><div><b>Availability</b> monitored 24/7 and recently tested</div><div><b>Compatibility</b> the other side can actually receive it (for example ALE for HF)</div><div><b>Ease</b> usable under stress, in the dark, in bad weather</div></div>
-  ${inv.length?`<div class="wzrate hd"><span></span>${['Power','Avail.','Compat.','Ease'].map(r=>`<span>${r}</span>`).join('')}</div>${inv.map(a=>{const r=effR(a);return `<div class="wzrate"><span class="nm">${esc(a.name)}</span>${r.map((v,k)=>`<select data-w="rate" data-id="${a.id}" data-k="${k}" aria-label="${esc(a.name)} ${RATE[k][0]}">${[1,2,3].map(n=>`<option value="${n}" ${v===n?'selected':''}>${n}</option>`).join('')}</select>`).join('')}</div>`}).join('')}`:'<div class="flag bad">Your kit is empty. Go back and add what you have.</div>'}
+  ${inv.length?`<div class="wzrate hd"><span></span>${['Power','Avail.','Compat.','Ease'].map(r=>`<span>${r}</span>`).join('')}</div>${inv.map(a=>{const r=effR(a);return `<div class="wzrate"><span class="nm">${esc(a.name)}</span>${r.map((v,k)=>`<select data-w="rate" data-id="${esc(a.id)}" data-k="${k}" aria-label="${esc(a.name)} ${RATE[k][0]}">${[1,2,3].map(n=>`<option value="${n}" ${v===n?'selected':''}>${n}</option>`).join('')}</select>`).join('')}</div>`}).join('')}`:'<div class="flag bad">Your kit is empty. Go back and add what you have.</div>'}
   ${wzTip('A method rated 1 on Availability or Ease is a method that will not be there when you need it. The builder avoids those.')}`}
  case 5:{const Fs=activeFns();if(!Fs.length)return '<div class="flag bad">No reasons are switched on. Go back to step 3.</div>';
   const f=curTab(),v=view(f),fo=fnById(f),au=autoOf(f);
   return `<p>Here is the ladder the builder made from your kit: <b>four methods on four different paths</b>, in the order callers should try them. Change any rung if you know better.</p>
-  <label class="fld">Reason<select data-w="tab">${Fs.map(x=>`<option value="${x.id}" ${x.id===f?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
-  <div class="wzlad">${v.rows.map(r=>{const why=r.A?rationale(v.ids,r.i,f):null;return `<div class="wzcard"><div class="row" style="gap:10px"><span class="lvl ${r.l.c}">${r.l.k}</span><b>${r.l.name}</b><select data-w="swap" data-i="${r.i}" style="flex:1;min-width:0" aria-label="${r.l.name} method"><option value="">(empty)</option>${invList().map(a=>`<option value="${a.id}" ${a.id===r.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
+  <label class="fld">Reason<select data-w="tab">${Fs.map(x=>`<option value="${esc(x.id)}" ${x.id===f?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+  <div class="wzlad">${v.rows.map(r=>{const why=r.A?rationale(v.ids,r.i,f):null;return `<div class="wzcard"><div class="row" style="gap:10px"><span class="lvl ${r.l.c}">${r.l.k}</span><b>${r.l.name}</b><select data-w="swap" data-i="${r.i}" style="flex:1;min-width:0" aria-label="${r.l.name} method"><option value="">(empty)</option>${invList().map(a=>`<option value="${esc(a.id)}" ${a.id===r.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
    ${r.A?`<div class="row" style="gap:4px">${pathChips(r.A)}</div><div class="muted" style="font-size:12.5px">${esc(why[1])} ${esc(why[2])}</div>`:'<div class="muted">Nothing here yet. Add a method on a new path to fill it.</div>'}</div>`}).join('')}</div>
-  ${v.cl.length?`<div class="flag bad">Shared failure point: ${v.cl.map(c=>`${LEVELS[c.i].name} and ${LEVELS[c.j].name} both depend on ${c.sh.join(', ')}`).join('; ')}. One failure takes out both.</div>`:filled(v.ids)===4?'<div class="flag good">Four rungs, four separate paths.</div>':`<div class="flag bad">${gapAdvice(v.ids,fo.type||'any',f)||'Fill every rung.'}</div>`}
+  ${v.cl.length?`<div class="flag bad">Shared failure point: ${v.cl.map(c=>`${LEVELS[c.i].name} and ${LEVELS[c.j].name} both depend on ${esc(c.sh.join(', '))}`).join('; ')}. One failure takes out both.</div>`:filled(v.ids)===4?'<div class="flag good">Four rungs, four separate paths.</div>':`<div class="flag bad">${gapAdvice(v.ids,fo.type||'any',f)||'Fill every rung.'}</div>`}
   <div class="row" style="gap:8px">${S.manual[f]?'<button type="button" class="btn sm" data-act="wzAuto">Rebuild this ladder automatically</button>':'<span class="muted">Auto-built from your kit</span>'}</div>
   ${wzTip('The ladder is only as good as its weakest shared dependency. If two rungs fail together, they are one rung.')}`}
  case 6:{const U=wzUsed();if(!U.length)return '<div class="flag bad">Your ladders are empty. Go back to build them.</div>';
   return `<p>Now give people what they will actually use to reach you on each method. You enter each one once, and it applies to every reason that uses it.</p>
-  ${U.map(u=>`<div class="wzcard"><div class="row" style="gap:8px"><b>${esc(u.A.name)}</b>${pathChips(u.A)}</div><label class="fld">How others reach you<input type="text" data-w="contact" data-id="${u.A.id}" value="${esc(wzFirst('c',u))}" placeholder="${esc(contactHint(u.A))}"></label><div class="muted" style="font-size:12.5px">Used for: ${u.fns.map(f=>esc(f.name)).join('; ')}</div></div>`).join('')}
+  ${U.map(u=>`<div class="wzcard"><div class="row" style="gap:8px"><b>${esc(u.A.name)}</b>${pathChips(u.A)}</div><label class="fld">How others reach you<input type="text" data-w="contact" data-id="${esc(u.A.id)}" value="${esc(wzFirst('c',u))}" placeholder="${esc(contactHint(u.A))}"></label><div class="muted" style="font-size:12.5px">Used for: ${u.fns.map(f=>esc(f.name)).join('; ')}</div></div>`).join('')}
   ${wzTip('Write it the way a caller would dial it. A contact that needs explaining will fail under stress.')}`}
  case 7:{const U=wzUsed();if(!U.length)return '<div class="flag bad">Your ladders are empty. Go back to build them.</div>';
   const un=U.filter(u=>!monEff(u.fns[0].id,u.A.id).confirmed).length;
   return `<p>A contact only helps if <b>someone is listening</b>. For each method say when you monitor it. Anything not always on needs a start condition that callers can understand.</p>
   ${un?`<div class="row" style="gap:8px"><button type="button" class="btn sm pri" data-act="wzMonAll">Accept all ${un} suggestion${un===1?'':'s'}</button><span class="muted">Suggested settings are marked. Change any you disagree with.</span></div>`:'<div class="flag good">All monitoring settings confirmed.</div>'}
   ${U.map(u=>{const f0=u.fns[0].id,m=monEff(f0,u.A.id);return `<div class="wzcard${m.confirmed?'':' sugg'}"><div class="row" style="gap:8px"><b>${esc(u.A.name)}</b>${m.confirmed?'':'<span class="chip">Suggested</span>'}</div>
-   <div class="grid2"><label class="fld">Monitoring<select data-w="monm" data-id="${u.A.id}">${Object.entries(MONLAB).map(([k,v])=>`<option value="${k}" ${m.m===k?'selected':''}>${v}</option>`).join('')}</select></label>
-   ${m.m==='trig'?`<label class="fld">Ready within<input type="text" data-w="rd" data-id="${u.A.id}" value="${esc(m.rd||'')}" placeholder="e.g. 15 minutes"></label>`:''}${m.m==='sched'?`<label class="fld">Schedule<input type="text" data-w="sched" data-id="${u.A.id}" value="${esc(m.sched||'')}" placeholder="e.g. Net 0800 and 1600 daily"></label>`:''}
-   <label class="fld">Last tested (optional)<input type="text" data-w="tested" data-id="${u.A.id}" value="${esc(wzFirst('t',u))}" placeholder="YYYY-MM-DD"></label></div>
-   ${m.m==='trig'?`<div class="evs">${TRIG_EVENTS.map(e=>`<button type="button" class="ev" data-act="wzTrig" data-id="${u.A.id}" data-e="${e.id}" aria-pressed="${(m.t||[]).includes(e.id)}">${e.name}</button>`).join('')}</div>`:''}</div>`}).join('')}
+   <div class="grid2"><label class="fld">Monitoring<select data-w="monm" data-id="${esc(u.A.id)}">${Object.entries(MONLAB).map(([k,v])=>`<option value="${k}" ${m.m===k?'selected':''}>${v}</option>`).join('')}</select></label>
+   ${m.m==='trig'?`<label class="fld">Ready within<input type="text" data-w="rd" data-id="${esc(u.A.id)}" value="${esc(m.rd||'')}" placeholder="e.g. 15 minutes"></label>`:''}${m.m==='sched'?`<label class="fld">Schedule<input type="text" data-w="sched" data-id="${esc(u.A.id)}" value="${esc(m.sched||'')}" placeholder="e.g. Net 0800 and 1600 daily"></label>`:''}
+   <label class="fld">Last tested (optional)<input type="text" data-w="tested" data-id="${esc(u.A.id)}" value="${esc(wzFirst('t',u))}" placeholder="YYYY-MM-DD"></label></div>
+   ${m.m==='trig'?`<div class="evs">${TRIG_EVENTS.map(e=>`<button type="button" class="ev" data-act="wzTrig" data-id="${esc(u.A.id)}" data-e="${e.id}" aria-pressed="${(m.t||[]).includes(e.id)}">${e.name}</button>`).join('')}</div>`:''}</div>`}).join('')}
   ${wzTip('Triggers are conditions, not incidents. "Callers cannot reach the rungs above" works for every hazard.')}`}
  case 8:{const onL=new Set(wzUsed().map(u=>u.A.id)),used=new Set(S.alts.map(x=>x.id)),pool=invList().filter(a=>!used.has(a.id));
   return `<p>Anything else that reaches you goes here: a second or third carrier, a spare radio, another email. Backups stay <b>off the ladders</b> so the plan stays clean, and appear as one short list. This step is optional.</p>
   ${S.alts.map((x,i)=>asset(x.id)&&S.inv[x.id]?`<div class="wzcard"><b>${esc(asset(x.id).name)}</b><div class="grid2"><label class="fld">How others reach you<input type="text" data-w="altc" data-i="${i}" value="${esc(x.contact||'')}" placeholder="${esc(contactHint(asset(x.id)))}"></label><label class="fld">Note<input type="text" data-w="altn" data-i="${i}" value="${esc(x.note||'')}" placeholder="e.g. covers the coast"></label></div><div><button type="button" class="btn sm" data-act="wzAltDel" data-i="${i}">Remove</button></div></div>`:'').join('')}
-  ${pool.length?`<div class="row" style="gap:8px;align-items:flex-end"><label class="fld" style="flex:1 1 220px">Add from your kit<select id="w-altpick"><option value="">Choose a method</option>${pool.map(a=>`<option value="${a.id}">${esc(a.name)}${onL.has(a.id)?' (already on a ladder)':''}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="wzAltAdd">Add</button></div>`:'<p class="muted">Everything in your kit is already listed.</p>'}
+  ${pool.length?`<div class="row" style="gap:8px;align-items:flex-end"><label class="fld" style="flex:1 1 220px">Add from your kit<select id="w-altpick"><option value="">Choose a method</option>${pool.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}${onL.has(a.id)?' (already on a ladder)':''}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="wzAltAdd">Add</button></div>`:'<p class="muted">Everything in your kit is already listed.</p>'}
   ${wzTip('Redundancy is cheap on paper and priceless in practice. Three carriers means three numbers people can try.')}`}
  case 9:{const G=gates(),Fs=activeFns();const fix={'Complete':6,'Monitored':7,'Distinguishable':5,'Feasible':4,'Survives every drill':3};
   return `<p>Two checks run on your plan: <b>outage drills</b> (does each ladder keep working when networks, power or sites fail?) and <b>readiness gates</b> (the CISA criteria plus monitoring).</p>
   <div class="wzcard"><b>Drills</b>${Fs.map(f=>{const ok=SCEN.filter(s=>drillF(f.id,s).ok).length;return `<div class="row" style="gap:8px"><span class="st ${ok===SCEN.length?'ok':'no'}">${ok}/${SCEN.length}</span><span>${esc(f.name)}</span></div>`}).join('')}</div>
-  <div class="wzgates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${g.k}</b><small>${g.d}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${g.miss}</div>${fix[g.k]?`<button type="button" class="btn sm" data-act="onbGo" data-i="${fix[g.k]}">Fix this</button>`:''}`:''}${g.att?`<label class="row" style="gap:6px;margin-top:4px"><input type="checkbox" data-act="wzAtt" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I confirm this</label>`:''}</div></div>`).join('')}</div>
+  <div class="wzgates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>${fix[g.k]?`<button type="button" class="btn sm" data-act="onbGo" data-i="${fix[g.k]}">Fix this</button>`:''}`:''}${g.att?`<label class="row" style="gap:6px;margin-top:4px"><input type="checkbox" data-act="wzAtt" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I confirm this</label>`:''}</div></div>`).join('')}</div>
   ${wzTip('Open items are not failures. They are your to-do list before testing.')}`}
  default:{const G=gates(),ok=G.filter(g=>g.ok).length;
   return `<p>Your plan: <b>${ok} of ${G.length}</b> readiness checks passing${ok===G.length?'. It is ready for testing.':'. Finish the open items any time from the full app.'}</p>
@@ -820,10 +827,10 @@ function wzIn(t,w,ev){const id=t.dataset.id;const text=['who','base','contact','
  const all=()=>activeFns();
  switch(w){
  case 'who':case 'base':S[w]=t.value;save();break;
- case 'contact':all().forEach(f=>{(S.contact[f.id]=S.contact[f.id]||{})[id]=t.value});save();break;
+ case 'contact':if(!okId(id))break;all().forEach(f=>{(S.contact[f.id]=S.contact[f.id]||dict())[id]=t.value});save();break;
  case 'rd':wzMon(id,{rd:t.value});break;
  case 'sched':wzMon(id,{sched:t.value});break;
- case 'tested':all().forEach(f=>{(S.tested[f.id]=S.tested[f.id]||{})[id]=t.value});save();break;
+ case 'tested':if(!okId(id))break;all().forEach(f=>{(S.tested[f.id]=S.tested[f.id]||dict())[id]=t.value});save();break;
  case 'altc':S.alts[+t.dataset.i].contact=t.value;save();break;
  case 'altn':S.alts[+t.dataset.i].note=t.value;save();break;
  case 'rate':{const a=asset(id),r=[...effR(a)];r[+t.dataset.k]=+t.value;S.rate[id]=r;wzSync();break}
@@ -832,16 +839,68 @@ function wzIn(t,w,ev){const id=t.dataset.id;const text=['who','base','contact','
  case 'monm':{const o={m:t.value};const df=monDefault(asset(id));if(t.value==='trig'){const cur=monEff(wzUsed().find(u=>u.A.id===id).fns[0].id,id);o.t=(cur.t&&cur.t.length)?cur.t:[...DEFT];o.rd=cur.rd||'15 minutes'}wzMon(id,o);wzSync();break}}}
 const slug=x=>String(x||'plan').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'plan';
 function dl(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
-function cleanPlan(k,p){const old=TIER;TIER=k;let b;try{b=fresh()}finally{TIER=old}const o={};
- for(const key of Object.keys(b)){if(!(key in p))continue;const v=p[key];if(Array.isArray(b[key])!==Array.isArray(v)||typeof v!==typeof b[key]||v===null)continue;o[key]=v}return Object.assign(b,o)}
+/* ---- schema validation: every plan read from localStorage or a save file goes through cleanPlan ----
+   It rebuilds the plan field by field from a fresh one: unknown keys are dropped, ids must pass okId, enums must be
+   known values, strings are capped, and id-keyed maps are rebuilt without a prototype. Throws if p is not an object. */
+const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const vStr=(v,max=500)=>typeof v==='string'?v.slice(0,max):typeof v==='number'&&isFinite(v)?String(v):'';
+const vArr=(v,max)=>Array.isArray(v)?v.slice(0,max):[];
+const vRate=v=>Array.isArray(v)&&v.length===4&&v.every(n=>n===1||n===2||n===3)?v.slice():undefined;
+const vMap=(v,fn,keyOk=okId)=>{const o=dict();if(!isObj(v))return o;let n=0;
+ for(const k of Object.keys(v)){if(n>=2000)break;if(!keyOk(k))continue;const x=fn(v[k]);if(x!==undefined){o[k]=x;n++}}return o};
+const vMap2=(v,fn,keyOk)=>vMap(v,inner=>isObj(inner)?vMap(inner,fn,keyOk):undefined);
+const vText=max=>s=>typeof s==='string'?s.slice(0,max):undefined;
+function cleanMon(m){if(!isObj(m))return undefined;const x={};if(own(MONLAB,m.m))x.m=m.m;
+ if(Array.isArray(m.t))x.t=[...new Set(m.t.slice(0,10).filter(e=>own(EVN,e)))];
+ if(typeof m.rd==='string')x.rd=m.rd.slice(0,100);if(typeof m.sched==='string')x.sched=m.sched.slice(0,200);return x}
+function cleanPartners(v){const out=[],seen=new Set();
+ for(const p of vArr(v,500)){if(!isObj(p))continue;const org=vStr(p.org).trim();if(!org||seen.has(ppKey(org)))continue;
+  const rungs=[];for(const r of vArr(p.rungs,4)){if(!isObj(r)||!PP_RUNGS.includes(r.rung)||rungs.some(x=>x.rung===r.rung))continue;
+   rungs.push({rung:r.rung,method:vStr(r.method),contact:vStr(r.contact),mon:vStr(r.mon),by:vStr(r.by),next:vStr(r.next)})}
+  if(!rungs.length)continue;rungs.sort((a,b)=>PP_RUNGS.indexOf(a.rung)-PP_RUNGS.indexOf(b.rung));seen.add(ppKey(org));
+  out.push({org,rungs,level:vStr(p.level),area:vStr(p.area),exported:vStr(p.exported),review:vStr(p.review),status:vStr(p.status),imported:vStr(p.imported),auth:vStr(p.auth),verify:vStr(p.verify),
+   caps:vArr(p.caps,50).filter(c=>typeof c==='string').map(c=>c.slice(0,500)),
+   locs:vArr(p.locs,50).filter(isObj).map(l=>({name:vStr(l.name),addr:vStr(l.addr),contact:vStr(l.contact),notes:vStr(l.notes)}))})}
+ return out}
+function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isObj(p))throw new Error('Plan is not an object');
+ const t=TIERS[k],o=fresh(k);
+ o.sample=p.sample===true;o.who=vStr(p.who,200);o.by=vStr(p.by,200);o.base=vStr(p.base,200);
+ if(Array.isArray(p.fns)){const seen=new Set(),fns=[];
+  for(const f of p.fns.slice(0,60)){if(!isObj(f)||!okId(f.id)||seen.has(f.id))continue;seen.add(f.id);
+   const x={id:f.id,name:vStr(f.name,200),type:own(TYPES,f.type)?f.type:'any',on:typeof f.on==='boolean'?f.on:true};
+   if(f.custom===true)x.custom=true;
+   if(t.fnx){x.pri=[1,2,3].includes(+f.pri)?+f.pri:2;x.rto=vStr(f.rto,100)}
+   if(t.ro)x.ro=vStr(f.ro,300);
+   fns.push(x)}
+  if(fns.length)o.fns=fns}
+ const builtin=new Set(t.assets.map(a=>a.id)),cseen=new Set();
+ for(const a of vArr(p.custom,200)){if(!isObj(a)||!okId(a.id)||builtin.has(a.id)||cseen.has(a.id))continue;
+  const path=[...new Set(vArr(a.path,8).filter(x=>own(PATHS,x)))];if(!path.length)continue;cseen.add(a.id);
+  o.custom.push({id:a.id,g:vStr(a.g,80).trim()||'Your additions',name:vStr(a.name,200).trim()||'Unnamed item',path,cond:[...new Set(vArr(a.cond,8).filter(x=>own(CONDS,x)))],
+   r:vRate(a.r)||[2,2,2,2],bw:[1,2,3,4,5].includes(a.bw)?a.bw:3,m:vStr(a.m,200),note:vStr(a.note,300)||'Added by you.'})}
+ const known=new Set([...builtin,...cseen]);
+ o.inv=vMap(p.inv,v=>v?true:undefined);
+ o.alts=vArr(p.alts,50).filter(x=>isObj(x)&&known.has(x.id)).map(x=>({id:x.id,contact:vStr(x.contact,300),note:vStr(x.note,300)}));
+ o.manual=vMap(p.manual,v=>Array.isArray(v)?[0,1,2,3].map(i=>known.has(v[i])?v[i]:''):undefined);
+ o.rate=vMap(p.rate,vRate);
+ o.contact=vMap2(p.contact,vText(300));o.owner=vMap2(p.owner,vText(200));o.mode=vMap2(p.mode,vText(200));o.tested=vMap2(p.tested,vText(40));
+ o.cad=vMap2(p.cad,s=>own(CAD,s)?s:undefined);
+ o.trig=vMap2(p.trig,vText(300),key=>/^[0-2]$/.test(key));
+ o.mon=vMap2(p.mon,cleanMon);
+ if(isObj(p.attest))for(const a of ['acc','suit','gov','compat'])if(p.attest[a]===true)o.attest[a]=true;
+ o.tab=okId(p.tab)&&o.fns.some(f=>f.id===p.tab)?p.tab:o.fns[0].id;
+ o.partners=cleanPartners(p.partners);
+ return o}
 function saveFile(){save();const plans={};
- Object.keys(TIERS).forEach(k=>{if(k===TIER){plans[k]=S;return}try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)plans[k]=JSON.parse(r)}catch(e){}});
+ Object.keys(TIERS).forEach(k=>{if(k===TIER){plans[k]=S;return}try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)plans[k]=cleanPlan(k,JSON.parse(r))}catch(e){}});
  dl(`PACE-Snap-Save-${slug(S.who)}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:'pace-snap',version:5,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
 function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('That file is not a PACE Snap save')}
- if(!o||o.app!=='pace-snap'||!o.plans||typeof o.plans!=='object')return toast('That file is not a PACE Snap save');
- const mem={};let n=0;Object.keys(TIERS).forEach(k=>{const p=o.plans[k];if(!p||typeof p!=='object'||Array.isArray(p))return;const c=cleanPlan(k,p);mem[k]=c;n++;try{localStorage.setItem('pace-snap-v5-'+k,JSON.stringify(c))}catch(e){}});
+ if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toast('That file is not a PACE Snap save');
+ /* Validate every plan first; only plans that pass are written to localStorage. */
+ const mem={};let n=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{mem[k]=cleanPlan(k,o.plans[k]);n++}catch(e){}});
  if(!n)return toast('No plans found in that file');
- TIER=TIERS[o.tier]&&mem[o.tier]?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`)}
+ Object.keys(mem).forEach(k=>{try{localStorage.setItem('pace-snap-v5-'+k,JSON.stringify(mem[k]))}catch(e){}});
+ TIER=own(mem,o.tier)?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`)}
 function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v)&&!/^\+[\d\s().-]+$/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G.every(g=>g.ok),now=new Date().toISOString().slice(0,10);
  const H=['schema','exported','tier','plan_name','jurisdiction_or_region','prepared_by','plan_ready','gates_passed','gates_total','function','function_type','priority_tier','rto','reach_out_point','rung','asset','failure_paths','mode','monitoring','monitor_triggers','ready_within','schedule','last_tested','test_cadence','step_down_trigger','contact','answered_by','note'];
@@ -867,10 +926,10 @@ function loadSample(){const t=T();S=fresh();S.sample=true;
  const d=new Date(Date.now()-3*864e5).toISOString().slice(0,10);let n=1;const used=new Set();
  S.fns.forEach(f=>{if(!f.on)return;if(t.fnx&&!f.rto)f.rto=f.pri===1?'1 hour':'4 hours';if(t.ro)f.ro='Example unaffected-area duty officer, (555) 010-999'});
  activeFns().forEach(f=>{view(f.id).rows.forEach(r=>{if(!r.A)return;used.add(r.id);
-  (S.contact[f.id]=S.contact[f.id]||{})[r.id]=sampleContact(r.A,n++);
-  if(t.owner)(S.owner[f.id]=S.owner[f.id]||{})[r.id]=['Watch supervisor','Duty officer','COMU','On-call comms lead'][r.i];
-  S.mon[f.id]=S.mon[f.id]||{};S.mon[f.id][r.id]={...monDefault(r.A)};
-  (S.tested[f.id]=S.tested[f.id]||{})[r.id]=d})});
+  (S.contact[f.id]=S.contact[f.id]||dict())[r.id]=sampleContact(r.A,n++);
+  if(t.owner)(S.owner[f.id]=S.owner[f.id]||dict())[r.id]=['Watch supervisor','Duty officer','COMU','On-call comms lead'][r.i];
+  S.mon[f.id]=S.mon[f.id]||dict();S.mon[f.id][r.id]={...monDefault(r.A)};
+  (S.tested[f.id]=S.tested[f.id]||dict())[r.id]=d})});
  const rest=allAssets().filter(a=>!used.has(a.id)&&['att','vz','tmo','net','wire','starlink','iridium','mesh','hf'].some(p=>a.path.includes(p)));
  const seen=new Set();rest.forEach(a=>{const k=a.path.join('+');if(seen.has(k)||S.alts.length>=4)return;seen.add(k);S.alts.push({id:a.id,contact:sampleContact(a,n++),note:'Spare method'})});
  if(PP_TIERS.has(TIER)){const rv=new Date(Date.now()+60*864e5).toISOString().slice(0,10);S.partners=[{org:'SAMPLE - Example Logistics, Inc.',level:'Company',area:'Example location',exported:d,review:rv,status:'ready',imported:d,auth:'Security operations supervisor: site access, shutoffs, release of video',verify:'They call back through your dispatch center\'s published line before giving codes or hazmat details',caps:['Site access, keys and gate codes','Hazardous materials and chemical inventory','Resources we can offer (fuel, generators, vehicles, water, space)'],
@@ -897,9 +956,9 @@ const ACT={
  saveFile:()=>saveFile(),loadFile:()=>{$('loadfile').value='';$('loadfile').click()},
  csv:()=>{dl(`PACE-Snap-${slug(T().label)}-${slug(S.who)}-${new Date().toISOString().slice(0,10)}.csv`,buildCSV(CSVC),'text/csv;charset=utf-8');toast(CSVC?'CSV exported with contact details':'CSV exported without contact details')},
  csvc:(d,el)=>{CSVC=el.checked},
- tier:d=>{if(d.id===TIER)return;save();TIER=d.id;loadState();render();window.scrollTo({top:0});toast(T().label+' plan')},
+ tier:d=>{if(d.id===TIER||!own(TIERS,d.id))return;save();TIER=d.id;loadState();render();window.scrollTo({top:0});toast(T().label+' plan')},
  inv:d=>{if(S.inv[d.id])delete S.inv[d.id];else S.inv[d.id]=true;render()},
- clearKit:()=>{S.inv={};S.manual={};render();toast('Kit cleared. Pick your gear.')},
+ clearKit:()=>{S.inv=dict();S.manual=dict();render();toast('Kit cleared. Pick your gear.')},
  addAsset:d=>{const gi=d.gi,n=($('cn-'+gi).value||'').trim();if(!n)return toast('Name the item first');
   const groups=[...new Set(allAssets().map(a=>a.g))];let g=gi==='new'?($('cg-new').value||'').trim()||'Your additions':groups[+gi];if(!g)return;
   const cond=[...document.querySelectorAll('.cc-'+gi+':checked')].map(c=>c.value);const id='x'+Date.now();
@@ -930,11 +989,11 @@ const CHG={
  
  swap:t=>{const f=curTab();const ids=[...ladderIds(f)];ids[+t.dataset.i]=t.value;S.manual[f]=ids;render()},
  mon:t=>{const o=monSet(curTab(),t.dataset.id);const df=monDefault(asset(t.dataset.id));o.m=t.value;if(o.m==='trig'){o.t=o.t||[...(df.t.length?df.t:DEFT)];if(o.rd===undefined)o.rd='15 minutes'}render()},
- cad:t=>{const f=curTab();(S.cad[f]=S.cad[f]||{})[t.dataset.id]=t.value;save();light()},
+ cad:t=>{const f=curTab(),id=t.dataset.id;if(!okId(f)||!okId(id)||!own(CAD,t.value))return;(S.cad[f]=S.cad[f]||dict())[id]=t.value;save();light()},
  fntype:t=>{const f=S.fns[+t.dataset.idx];f.type=t.value;delete S.manual[f.id];render()},
  fnpri:t=>{S.fns[+t.dataset.idx].pri=+t.value;render()}};
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){if(a.type!=='checkbox')e.preventDefault();ACT[a.dataset.act](a.dataset,a)}});
-document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');let o=S;for(let i=0;i<k.length-1;i++){o[k[i]]=o[k[i]]||{};o=o[k[i]]}o[k[k.length-1]]=t.value;save();light()});
+document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');if(k.some(x=>BADKEY.has(x)||x===''))return;let o=S;for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=='object')o[k[i]]=dict();o=o[k[i]]}o[k[k.length-1]]=t.value;save();light()});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg)CHG[t.dataset.chg](t);else if(t.dataset.rer)render()});
 document.addEventListener('keydown',e=>{if($('onb').hidden)return;if(e.key==='Escape')onbClose();else if(e.key==='Tab'){const f=[...$('onbC').querySelectorAll('button,input,select')];if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i===f.length-1)){e.preventDefault();f[0].focus()}}});
 $('onb').addEventListener('click',e=>{if(e.target===$('onb'))onbClose()});
