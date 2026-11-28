@@ -53,7 +53,7 @@ Everything is stored in your browser's local storage. There is no server and no 
 
 ## Run it locally
 
-It is a single HTML file with no build step.
+It is a static site with no build step: `index.html`, `app.js` and `styles.css`, plus the PDF engine in `vendor/` and the fonts in `fonts/`.
 
 ```
 git clone https://github.com/jdlee77/pacesnap
@@ -63,7 +63,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. You can also open `index.html` directly.
 
-The first PDF export loads jsPDF and jsPDF-AutoTable from cdnjs, and the page loads its fonts from Google Fonts, so it needs internet at least once.
+Everything is served from the same folder, including jsPDF and jsPDF-AutoTable (`vendor/`, loaded on the first PDF export) and the fonts (`fonts/`). The page makes no requests to other sites.
 
 ## Using the exports
 
@@ -92,7 +92,6 @@ Agency, State and Region plans can import the **public safety contact sheets** t
 
 ## Roadmap
 
-- Bundle the PDF libraries and fonts so everything works offline
 - Installable web app (PWA) with offline caching
 - Per-function backup methods
 - A cross-border link as a default for region cross-border functions
