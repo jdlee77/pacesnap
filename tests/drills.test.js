@@ -3,7 +3,7 @@ const app=(o={})=>boot({store:{'pace-snap-onb':'1'},...o});
 test('B5: a PDF engine that never loads restores the button within 15 s',async()=>{const a=app();a.run('loadSample()');
  const btn={textContent:'Download shared plan',disabled:false,dataset:{}};const p=a.run('exportPDF')(btn,'shared');
  assert.equal(btn.disabled,true);const t=a.timers.find(t=>t.ms===15000);assert.ok(t,'no 15 s timeout');a.timers.splice(a.timers.indexOf(t),1);t.fn();await p;
- assert.equal(btn.disabled,false);assert.equal(btn.textContent,'Download shared plan');assert.ok(a.els.toast.textContent.includes('retry'))});
+ assert.equal(btn.disabled,false);assert.equal(btn.textContent,'Download shared plan');assert.ok((a.els.toast.textContent+a.els.toast.innerHTML).includes('retry'))});
 test('B6: an "EOC activated only" rung is not listening in the night drill, but is in an activated drill',()=>{const a=app();
  const night=`SCEN.find(s=>s.id==='night')`,grid=`SCEN.find(s=>s.id==='grid')`,R=`[{a:'inreach',r:[3,3,2,2],mon:{m:'trig',t:['eoc']}}]`;
  assert.equal(a.run(`drillRungs(${R},${night}).ok`),false);assert.equal(a.run(`drillRungs(${R},${grid}).ok`),true)});
@@ -24,5 +24,5 @@ test('B11: one kit item shows the plan and no "Pick your kit" in the status bar'
 test('B12: Last tested is a date field; old free text is kept and flagged, and never counts as overdue',()=>{const a=app();a.run(`loadSample();const f=curTab(),id=ladderIds(f)[0];S.tested[f][id]='13/45/99 yesterday';render()`);
  const h=a.html('plan');assert.ok(h.includes('type="date"'));assert.ok(h.includes('which is not a date'))});
 test('B13/B14: export with an empty kit gives guidance, no error; PDF names use slug()',async()=>{const a=app();
- await a.run('exportPDF')({textContent:'x',dataset:{}},'shared');assert.ok(a.els.toast.textContent.includes('Pick your kit'));assert.deepEqual(a.errors,[]);
+ await a.run('exportPDF')({textContent:'x',dataset:{}},'shared');assert.ok((a.els.toast.textContent+a.els.toast.innerHTML).includes('Pick your kit'));assert.deepEqual(a.errors,[]);
  assert.ok(/slug\(S\.who\|\|T\(\)\.label\)/.test(a.run('exportPDF.toString()')))});

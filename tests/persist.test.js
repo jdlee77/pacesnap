@@ -11,12 +11,12 @@ test('A1: importing partners past the size threshold warns',()=>{const a=boot({s
  a.run(`TIER='agency';loadState();render()`);
  const H='schema,exported,review_by,status,organization,plan_level,location,address,rung,method,contact_24_7,monitoring,answered_by,can_authorize,verification,capabilities,notes';
  a.run(`ppImport([${JSON.stringify(H+'\npace-snap-responder-1,2026-01-01,2027-01-01,ready,Acme,Company,(all locations),A,Primary,Line,555,24/7,SOC,,cb,,')}])`);
- a.flush();assert.ok(a.els.toast.textContent.includes('nearly full'),a.els.toast.textContent)});
+ a.flush();assert.ok((a.els.toast.textContent+a.els.toast.innerHTML).includes('nearly full'),(a.els.toast.textContent+a.els.toast.innerHTML))});
 test('A2: every stored plan carries its format version and revision',()=>{const a=boot({store:{'pace-snap-onb':'1'}});a.fire('input',{dataset:{bind:'who'},value:'x'});
  const p=JSON.parse(a.store[KEY]);assert.equal(p.v,5);assert.ok(p.rev>=1);assert.ok(a.store[KEY].startsWith('{"rev":'))});
 test('A2: a save file from a newer version is refused and nothing is stored',()=>{const a=boot({store:{'pace-snap-onb':'1'}});const before=a.store[KEY];
  a.run(`loadFromText(${JSON.stringify(JSON.stringify({app:'pace-snap',version:99,tier:'personal',plans:{personal:{who:'future'}}}))})`);
- assert.ok(a.els.toast.textContent.includes('newer version'));assert.equal(a.store[KEY],before)});
+ assert.ok((a.els.toast.textContent+a.els.toast.innerHTML).includes('newer version'));assert.equal(a.store[KEY],before)});
 test('A2: a stored plan from a newer version opens the recovery screen instead of being overwritten',()=>{const raw=JSON.stringify({rev:3,v:99,who:'future'});
  const a=boot({store:{'pace-snap-onb':'1',[KEY]:raw}});assert.ok(a.html('head').includes("couldn't be opened"));assert.equal(a.store[KEY],raw)});
 test('A2: a v5 save file from f1e74d1 loads unchanged',()=>{const a=boot({store:{'pace-snap-onb':'1'}});const o=JSON.parse(FIX);
@@ -35,6 +35,6 @@ test('A3: an edit in one tab shows up in the other, without writing it back',()=
 test('A3: a tab that missed the update refuses to overwrite and shows the newer plan',()=>{const store={'pace-snap-onb':'1'};const A=boot({store}),B=boot({store});
  A.fire('input',{dataset:{bind:'who'},value:'Edit in A'}); /* B never hears about it */
  B.fire('input',{dataset:{bind:'base'},value:'Stale B'});
- assert.equal(JSON.parse(store[KEY]).who,'Edit in A');assert.equal(B.run('S.who'),'Edit in A');assert.ok(B.els.toast.textContent.includes('another tab'))});
+ assert.equal(JSON.parse(store[KEY]).who,'Edit in A');assert.equal(B.run('S.who'),'Edit in A');assert.ok((B.els.toast.textContent+B.els.toast.innerHTML).includes('another tab'))});
 test('A3: switching tier is remembered for the next visit',()=>{const store={'pace-snap-onb':'1'};const A=boot({store});A.run(`ACT.tier({id:'state'})`);assert.equal(store['pace-snap-tier'],'state');
  const B=boot({store});assert.equal(B.run('TIER'),'state')});

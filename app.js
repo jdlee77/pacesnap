@@ -186,7 +186,7 @@ const F=(id,name,type,x)=>({id,name,type,on:true,...x});
 const TIERS={
  personal:{label:'Personal',doc:'PERSONAL PACE PLAN',h1:'Be reachable when it counts.',
   intro:'Pick the ways people can contact you. The plan builds the order they should try, on paths that don\'t share a failure point, and asks when you are listening on each one.',
-  whoL:'Name or call sign',whoP:'e.g. Jon Lee, OR SWIC',baseL:'Home base / area',baseP:'e.g. Salem, OR',
+  whoL:'Name or call sign',whoP:'e.g. your name or call sign',baseL:'Home base / area',baseP:'e.g. Salem, OR',
   prefer:['firstnet'],w:[1,1,1,2],wNote:'Ease of use counts double when the auto-builder breaks ties, because you will be tired and stressed.',owner:false,fnx:false,
   fnIntro:'List what you must be able to do, including receiving information. Each function gets its own ladder.',
   kitIntro:'Select what you carry and can operate today.',
@@ -401,13 +401,14 @@ const pathChips=a=>a.path.map(p=>`<span class="chip path">${esc(PATHS[p])}</span
 function renderStatus(){const s=summary(),G=gates();const n=SCEN.length-s.held;
  const open=G.filter(g=>!g.ok).length;
  $('status').innerHTML=`<span class="vtag ${s.none?'none':s.ironclad?'ok':'gap'}">${s.none?'Pick your kit':s.ironclad?'Ironclad':n?n+' gap'+(n===1?'':'s'):`Drills held · ${open} gate${open===1?'':'s'} open`}</span>
- <span class="pips" title="${s.held} of ${SCEN.length} drills held">${s.pips.map((p,i)=>`<span class="pip ${p?'ok':''}" title="${esc(SCEN[i].name)}"></span>`).join('')}</span>
+ <span class="vcount" title="${s.held} of ${SCEN.length} drills held">${s.held}/${SCEN.length} drills</span><span class="pips" title="${s.held} of ${SCEN.length} drills held">${s.pips.map((p,i)=>`<span class="pip ${p?'ok':''}" title="${esc(SCEN[i].name)}"></span>`).join('')}</span>
  <span class="vmeta">${G.filter(g=>g.ok).length}/${G.length} gates</span>`}
 function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
  $('head').innerHTML=`<section class="card"><span class="eyebrow">${t.label} PACE plan</span>
- <div class="tiers" role="tablist" aria-label="Plan tier">${Object.entries(TIERS).map(([k,v])=>`<button type="button" role="tab" data-act="tier" data-id="${k}" aria-selected="${k===TIER}">${v.label}</button>`).join('')}</div>
+ <div class="tiers" role="group" aria-label="Plan tier">${Object.entries(TIERS).map(([k,v])=>`<button type="button" data-act="tier" data-id="${k}" aria-pressed="${k===TIER}">${v.label}</button>`).join('')}</div>
  <h1>${t.h1}</h1><p class="muted">${t.intro}</p>
- <div class="row g8"><button type="button" class="btn sm" data-act="help">Guided setup</button><button type="button" class="btn sm" data-act="saveFile">Save progress</button><button type="button" class="btn sm" data-act="loadFile">Load progress</button><button type="button" class="btn sm" data-act="allPdf">Download all plans (PDF)</button><button type="button" class="btn sm" data-act="sample">${SAMPLEARM?'Replace my plan? Click again':'Load sample plan'}</button></div>
+ <div class="row g8"><button type="button" class="btn sm" data-act="help">Guided setup</button><button type="button" class="btn sm" data-act="saveFile">Save progress</button><button type="button" class="btn sm" data-act="loadFile">Load progress</button><button type="button" class="btn sm" data-act="allPdf">Download all plans (PDF)</button><button type="button" class="btn sm" data-act="sample">${SAMPLEARM?'Replace my plan? Click again':'Load sample plan'}</button><label class="themesel">Theme<select id="theme" data-chg="theme">${[['system','Match device'],['light','Light'],['dark','Dark']].map(([k,v])=>`<option value="${k}" ${THEME===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
+ <nav class="secnav" aria-label="Sections"><a href="#s-fns">1 Reasons</a><a href="#s-kit">2 Kit</a><a href="#s-plan">3 Ladders</a><a href="#s-matrix">Shared plan</a><a href="#s-drill">4 Stress test</a><a href="#s-ready">5 Ready and share</a>${ppOn()?'<a href="#s-partners">6 Partners</a>':''}</nav>
  ${PENDINGLOAD?`<div class="flag warn" role="alert"><b>Replace your ${esc(PENDINGLOAD.hit.map(k=>TIERS[k].label).join(', ').replace(/, ([^,]*)$/,' and $1'))} plan${PENDINGLOAD.hit.length===1?'':'s'} in this browser?</b> The file has ${PENDINGLOAD.n} plan${PENDINGLOAD.n===1?'':'s'}. Plans it does not include are kept.<div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="loadConfirm">Replace</button><button type="button" class="btn sm" data-act="loadCancel">Cancel</button></div></div>`:''}
  ${S.sample?`<div class="flag warn"><b>This is a sample plan</b> with made-up contacts, so you can see what a finished plan looks like. <div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="clearSample">Clear sample and start my own</button></div></div>`:''}
  <div class="grid2">
@@ -416,10 +417,10 @@ function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
   ${t.owner?`<label class="fld">Prepared by<input type="text" id="by" data-bind="by" placeholder="Name and role" value="${esc(S.by)}"></label>`:''}
  </div></section>`}
 function renderFns(){const t=T();
- $('fns').innerHTML=`<section class="card"><h2><span class="n">1</span>What people need to reach you for</h2><p class="muted">Each reason gets its own contact ladder: the ordered ways people can reach you for that purpose. ${t.fnIntro}</p>
+ $('fns').innerHTML=`<section class="card" id="s-fns"><h2><span class="n">1</span>What people need to reach you for</h2><p class="muted">Each reason gets its own contact ladder: the ordered ways people can reach you for that purpose. ${t.fnIntro}</p>
  <div class="fnlist">${S.fns.map((f,i)=>`<div class="fnrow ${t.fnx?'x2':''} ${f.on?'':'off'}">
   <input type="checkbox" id="fn-${i}" data-act="fnToggle" data-idx="${i}" ${f.on?'checked':''} aria-label="Include ${esc(f.name)}">
-  <input type="text" id="fname-${i}" maxlength="120" data-bind="fns.${i}.name" data-rer="1" value="${esc(f.name)}" aria-label="Function name">
+  <textarea id="fname-${i}" class="fname" rows="1" maxlength="120" data-bind="fns.${i}.name" data-rer="1" aria-label="Function name">${esc(f.name)}</textarea>
   <select id="ftype-${i}" data-chg="fntype" data-idx="${i}" aria-label="Function type">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}" ${(f.type||'any')===k?'selected':''}>${v}</option>`).join('')}</select>
   ${t.fnx?`<select id="fpri-${i}" data-chg="fnpri" data-idx="${i}" aria-label="Priority tier (1 is highest)">${[1,2,3].map(n=>`<option value="${n}" ${+f.pri===n?'selected':''}>Tier ${n}</option>`).join('')}</select>
   <input type="text" id="frto-${i}" data-bind="fns.${i}.rto" data-rer="1" value="${esc(f.rto||'')}" placeholder="RTO, e.g. 1 hour" aria-label="Recovery time objective">`:''}
@@ -427,7 +428,7 @@ function renderFns(){const t=T();
  <div class="fnadd"><input type="text" id="newfn" maxlength="120" placeholder="Add a function" aria-label="New function name"><select id="newtype" aria-label="New function type">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="btn sm" data-act="addFn">Add</button></div>
  </section>`}
 function renderKit(){const groups=[...new Set(allAssets().map(a=>a.g))];const types=[...new Set(activeFns().map(f=>f.type||'any'))];
- $('kit').innerHTML=`<section class="card"><h2><span class="n">2</span>Your kit</h2>
+ $('kit').innerHTML=`<section class="card" id="s-kit"><h2><span class="n">2</span>Your kit</h2>
  <p class="muted">${T().kitIntro} Blue tags are the path each asset rides. Grey tags are what it needs to work.</p>
  ${!invList().length?`<div class="flag warn">Your kit is empty. Select what you carry and can operate, and the plan builds itself.</div>`:''}
  <div class="kitsum"><b>${invList().length}</b> selected${invList().length?' <button type="button" class="btn sm" data-act="clearKit">Clear kit</button>':''}${invList().length?' · usable distinct paths: '+types.map(ty=>`${ty==='any'?'all functions':TYPES[ty].split(' /')[0].toLowerCase()} <b>${(AUTOS[ty]||{k:0}).k}</b>`).join(', '):''}${types.some(ty=>invList().length&&(AUTOS[ty]||{k:0}).k<4)?' <span class="flag warn">A full ladder needs four</span>':''}</div></section>
@@ -440,12 +441,12 @@ function addForm(gi,g){return `<details class="addit"><summary>${g?'Add an item 
   <label class="fld">Mode<input type="text" id="cm-${gi}" placeholder="Voice, text, data"></label></div>
   <div class="row">${Object.entries(CONDS).map(([k,v])=>`<label class="row g4 fs13"><input type="checkbox" class="cc-${gi}" value="${k}"> needs ${v}</label>`).join('')}</div>
   <div><button type="button" class="btn sm" data-act="addAsset" data-gi="${gi}">Add to kit</button></div></details>`}
-function tabsHTML(){return `<div class="tabs" role="tablist">${activeFns().map(f=>{const v=view(f.id);const ok=filled(v.ids)===4&&!v.cl.length;
- return `<button type="button" role="tab" data-act="tab" data-id="${esc(f.id)}" aria-selected="${f.id===curTab()}"><span class="dot ${v.cl.length?'bad':ok?'ok':''}"></span>${esc(f.name)}</button>`}).join('')}</div>`}
+function tabsHTML(){return `<div class="tabs" role="group" aria-label="Reason to reach you">${activeFns().map(f=>{const v=view(f.id);const ok=filled(v.ids)===4&&!v.cl.length;
+ return `<button type="button" data-act="tab" data-id="${esc(f.id)}" aria-pressed="${f.id===curTab()}"><span class="dot ${v.cl.length?'bad':ok?'ok':''}"></span>${esc(f.name)}</button>`}).join('')}</div>`}
 function renderPlan(){const t=T();
- if(!invList().length||!activeFns().length){$('plan').innerHTML=`<section class="card"><h2><span class="n">3</span>How others reach you</h2><div class="flag warn">${!activeFns().length?'Turn on at least one function in section 1.':'Select the gear you have in section 2. The plan builds itself as soon as you do.'}</div></section>`;return}
+ if(!invList().length||!activeFns().length){$('plan').innerHTML=`<section class="card" id="s-plan"><h2><span class="n">3</span>How others reach you</h2><div class="flag warn">${!activeFns().length?'Turn on at least one function in section 1.':'Select the gear you have in section 2. The plan builds itself as soon as you do.'}</div></section>`;return}
  const f=curTab(),fo=fnById(f);const v=view(f);const manual=!!S.manual[f];const au=autoOf(f);const gap=gapAdvice(v.ids,fo.type||'any',f);
- $('plan').innerHTML=`<section class="card"><h2><span class="n">3</span>How others reach you</h2>
+ $('plan').innerHTML=`<section class="card" id="s-plan"><h2><span class="n">3</span>How others reach you</h2>
  <p class="muted">One ladder per reason: four ways to reach you, on four distinct paths, in the order callers should try them. Put the contact details others will use, and say when you are listening on each.</p>
  <div class="tip"><b>Auto-build weighting.</b> ${t.wNote}</div>
  ${tabsHTML()}
@@ -498,39 +499,53 @@ function listenRows(){const it=monSummary();
  return rows.filter(r=>r[1].length)}
 function renderMatrix(){const Fs=activeFns();if(!invList().length||!Fs.length){$('matrix').innerHTML='';return}
  const rows=listenRows();
- $('matrix').innerHTML=`<section class="card"><h3>Shared plan preview</h3><p class="muted">This is what others see: for each reason to reach you, who to try first, how, and when you are listening. Download it in section 5.</p>
- <div class="tw"><table class="mx"><thead><tr><th>Reason</th>${LEVELS.map(l=>`<th><span class="lvl sm ${l.c}">${l.k}</span> ${l.name}</th>`).join('')}</tr></thead><tbody>${Fs.map(f=>{const v=view(f.id);
+ $('matrix').innerHTML=`<section class="card" id="s-matrix"><div class="printonly"><h1>How to reach ${esc(S.who||T().label)}</h1><p>${esc(T().label)} PACE plan${S.base?' · '+esc(S.base):''} · printed ${localDate()}</p></div><h3>Shared plan preview</h3><p class="muted">This is what others see: for each reason to reach you, who to try first, how, and when you are listening. Download it in section 5.</p>
+ <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table class="mx"><thead><tr><th>Reason</th>${LEVELS.map(l=>`<th><span class="lvl sm ${l.c}">${l.k}</span> ${l.name}</th>`).join('')}</tr></thead><tbody>${Fs.map(f=>{const v=view(f.id);
   return `<tr><td><b>${esc(f.name)}</b><div class="sc-brief">${esc(fnSub(f))}</div>${T().ro&&f.ro?`<div class="sc-brief">Reach-out: ${esc(f.ro)}</div>`:''}</td>${v.rows.map(r=>`<td class="mxc l${r.l.c}">${r.A?`<b>${esc(r.contact||'(add contact)')}</b><div class="sc-brief">${esc(r.A.name)}</div><div class="sc-brief">${esc(monShort(r.mon))}</div>`:'<span class="muted">empty</span>'}</td>`).join('')}</tr>`}).join('')}</tbody></table></div></section>
  ${altList().length?`<section class="card"><h3>Backup methods</h3><p class="muted">Also reachable by, in any order:</p><ul class="alts">${altList().map(x=>`<li>${esc(altLine(x))}</li>`).join('')}</ul></section>`:''}
  <section class="card"><h3>When you start listening</h3><p class="muted">Anything that is not always monitored needs a trigger, and callers need to know it. The plan is all-hazards: triggers are conditions of the plan, not types of incident.</p>
- <div class="tw"><table><thead><tr><th>When</th><th>You are monitoring</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${r[1].map(x=>`<div>${esc(itemLine(x))}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`}
+ <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>When</th><th>You are monitoring</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${r[1].map(x=>`<div>${esc(itemLine(x))}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`}
 function renderDrill(){const Fs=activeFns();if(!invList().length||!Fs.length){$('drill').innerHTML='';return}
  let tot=0,pass=0;
  const rows=SCEN.map(s=>{return `<tr><td><div class="sc-name">${s.name}</div><div class="sc-brief">${s.brief}</div></td>${Fs.map(f=>{const d=drillF(f.id,s);tot++;if(d.ok)pass++;
   return `<td class="res">${d.ok?`<span class="lvl sm ${LEVELS[d.lvl].c}" title="Holds on ${LEVELS[d.lvl].name}">${LEVELS[d.lvl].k}</span>`:'<span class="x" title="Function lost">✕</span>'}</td>`}).join('')}</tr>`}).join('');
- $('drill').innerHTML=`<section class="card"><h2><span class="n">4</span>Stress test</h2>
+ $('drill').innerHTML=`<section class="card" id="s-drill"><h2><span class="n">4</span>Stress test</h2>
  <p class="muted">Each scenario knocks out paths and conditions. A cell shows the highest rung still standing for that function. ✕ means the function is lost.</p>
  <div class="row"><span class="big">${pass}/${tot}</span><span class="muted">function-scenarios held</span></div>
- <div class="tw"><table><thead><tr><th>Scenario</th>${Fs.map(f=>`<th>${esc(f.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Scenario</th>${Fs.map(f=>`<th>${esc(f.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
  <div class="tip">Scenario rules are planning assumptions, not engineering analysis. Treat a pass as "worth testing," not as proof. Drills assume the plan has been activated, except the overnight and different-gear drills, which test an ordinary day.</div></section>`}
 function schedule(){const t=[];activeFns().forEach(f=>view(f.id).rows.forEach(r=>{if(!r.A)return;const d=new Date();d.setDate(d.getDate()+CAD[r.cad]);t.push({f,r,d})}));return t.sort((a,b)=>a.d-b.d)}
 function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  const G=gates(),ready=G.every(g=>g.ok);const tests=schedule();
- $('ready').innerHTML=`<section class="card"><h2><span class="n">5</span>Ready for testing</h2>
+ $('ready').innerHTML=`<section class="card" id="s-ready"><h2><span class="n">5</span>Ready for testing</h2>
  <div class="ready ${ready?'yes':'no'}"><span class="big">${G.filter(g=>g.ok).length}/${G.length}</span><div class="fx1 minw200"><b>${ready?'Ready for testing':'Not ready for testing yet'}</b><p class="muted">${ready?'Run the first test below with your far end, then share the PDF.':'Each open gate below says what is missing. A PDF exported now is marked Draft.'}</p></div><button type="button" class="btn pri" data-act="pdf">Download shared plan</button></div>
  <div class="gates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>`:''}${g.att?`<label class="row g6 mt6 fs13"><input type="checkbox" id="att-${g.att}" data-act="attest" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I've confirmed this</label>${!g.ok&&S.attest[g.att]&&g.miss?`<div class="miss">${esc(g.miss)}</div>`:''}`:''}</div></div>`).join('')}</div></section>
  <section class="card"><h3>First tests</h3><p class="muted">Dated from today by each rung's cadence. A test means a real two-way exchange with your far end, not a signal check.</p>
- <div class="tw"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
+ <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
  <section class="card"><h3>Share</h3><p class="muted">The <b>shared plan</b> is the one to give to others: how to reach you and when you are listening. The <b>planning report</b> adds the drills, gates, and reasoning for your own files.</p>
  <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button><button type="button" class="btn" data-act="eraseAll">${ERASEARM?'Erase every plan and partner on this device? Click again':'Erase all data on this device'}</button></div>
  <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include names and contact details in the CSV: plan name and area, numbers, frequencies, call signs, owners, reach-out points, modes, schedules, triggers, test dates and notes. Leave off when compiling plans across organizations.</label>
  <textarea id="out" readonly aria-label="Plan as plain text">${esc(planText())}</textarea></section>`}
-function render(){if(BAD&&BAD.tier===TIER)return showRecovery(BAD.err);
- try{RECOVER=null;curTab();computeAutos();frame(()=>{renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners()});save()}
+/* Keyboard focus survives a re-render (D1): before replacing the HTML, remember the focused control by its id, or
+   by its data-* attributes (most buttons have no id), plus the caret position; afterwards focus the same control.
+   If it is gone, focus the first control in the same section. */
+const cssq=s=>typeof CSS!=='undefined'&&CSS.escape?CSS.escape(String(s)):String(s).replace(/["\\]/g,'\\$&');
+const SECTIONS='#head,#fns,#kit,#plan,#matrix,#drill,#ready,#partners,#onbC';
+function focusKey(){const a=document.activeElement;if(!a||a===document.body||!a.closest)return null;const sec=a.closest(SECTIONS);
+ const k={sec:sec&&sec.id,s:null,e:null};try{if(typeof a.selectionStart==='number'){k.s=a.selectionStart;k.e=a.selectionEnd}}catch(e){}
+ if(a.id&&a.id!=='onbC'){k.sel='#'+cssq(a.id);return k}
+ const ds=a.dataset||{},keys=['act','chg','w','id','idx','k','i','v','e','f'].filter(x=>ds[x]!=null);if(keys.length){k.sel=keys.map(x=>`[data-${x}="${cssq(ds[x])}"]`).join('');return k}
+ return sec?k:null}
+function focusRestore(k){if(!k||typeof document.querySelector!=='function')return;let el=k.sel&&document.querySelector(k.sel);
+ if(!el&&k.sec){const s=$(k.sec);el=s&&s.querySelector&&s.querySelector('button,input,select,textarea,summary,[tabindex="0"]')}
+ if(!el||el===document.activeElement||typeof el.focus!=='function')return;el.focus({preventScroll:true});
+ if(k.s!=null&&el.setSelectionRange)try{el.setSelectionRange(k.s,k.e)}catch(e){}}
+function render(){if(BAD&&BAD.tier===TIER)return showRecovery(BAD.err);const fk=focusKey();
+ try{RECOVER=null;curTab();computeAutos();frame(()=>{renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners()});save();focusRestore(fk)}
  catch(e){showRecovery(e)}}
 /* Typing redraws the summary sections at most every 150 ms instead of on every keystroke (the input is saved at once). */
 function lightSoon(){clearTimeout(lightSoon.h);lightSoon.h=setTimeout(light,150)}
-function light(){clearTimeout(lightSoon.h);if(RECOVER===TIER)return;try{frame(()=>{renderStatus();renderMatrix();renderDrill();renderReady()})}catch(e){showRecovery(e)}}
+function light(){clearTimeout(lightSoon.h);if(RECOVER===TIER)return;const fk=focusKey();try{frame(()=>{renderStatus();renderMatrix();renderDrill();renderReady()});focusRestore(fk)}catch(e){showRecovery(e)}}
 let RECOVERARM=false;
 function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecovery.err;console.error(err);RECOVER=TIER;const t=T(),tierBtns=Object.entries(TIERS).filter(([k])=>k!==TIER).map(([k,v])=>`<button type="button" class="btn sm" data-act="tier" data-id="${esc(k)}">${esc(v.label)} plan</button>`).join('');
  $('onb').hidden=true;$('tierName').textContent='· '+t.label;$('status').innerHTML='<span class="vtag gap">Needs attention</span>';
@@ -540,8 +555,11 @@ function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecov
   <div class="row"><button type="button" class="btn pri" data-act="recoverExport">Download raw data</button><button type="button" class="btn" data-act="recoverReset">${RECOVERARM?'Erase the '+esc(t.label.toLowerCase())+' plan? Click again':'Reset this plan'}</button><button type="button" class="btn" data-act="loadFile">Load progress</button></div>
   ${tierBtns?`<p class="muted">Or open another plan:</p><div class="row">${tierBtns}</div>`:''}
   <details><summary>Technical details</summary><pre class="mono">${esc(String(err&&err.message||err))}</pre></details></section>`}
-function toast(m,undo){const t=$('toast');if(undo){t.innerHTML=`${esc(m)} <button type="button" class="btn sm" data-act="undo">Undo</button>`;t.classList.add('act')}else{t.textContent=m;t.classList.remove('act')}
- t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>{t.classList.remove('show');t.classList.remove('act')},undo?8000:2200)}
+/* Messages: plain ones fade after 2.2 s, ones with Undo after 8 s; errors stay until closed (D2). */
+function toast(m,undo,err){const t=$('toast');t.classList.remove('err');
+ if(undo||err){t.innerHTML=`${esc(m)} <button type="button" class="btn sm" data-act="${err?'toastClose':'undo'}">${err?'Close':'Undo'}</button>`;t.classList.add('act');if(err)t.classList.add('err')}else{t.textContent=m;t.classList.remove('act')}
+ t.classList.add('show');clearTimeout(toast.h);if(!err)toast.h=setTimeout(()=>{t.classList.remove('show');t.classList.remove('act')},undo?8000:2200)}
+const toastErr=m=>toast(m,false,true);
 /* One-step undo for destructive actions (A4): the stored copies of the affected tiers, taken just before the action. */
 let UNDO=null;
 function snapshot(label,tiers=[TIER]){save();const t={};tiers.forEach(k=>{let raw=null;try{raw=localStorage.getItem(planKey(k))}catch(e){}t[k]=raw});UNDO={label,tiers:t,tier:TIER}}
@@ -717,19 +735,19 @@ function buildSharedPDF(into){
   doc.text('Keep a printed copy where you can find it without power or network. Built with PACE Snap. Framework: NCSWIC PACE guidance (2023).',M,H-28);doc.text(`Page ${p-p0+1} of ${n-p0+1}`,W-M,H-28,{align:'right'})}
  if(!into)doc.setProperties({title:`How to reach ${who}`,subject:'PACE contact plan',creator:'PACE Snap'});return doc}
 async function exportPDF(btn,kind){if(!needPlan())return;PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
  try{const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=slug(S.who||T().label);
   doc.save(`${kind==='full'?'PACE-Planning-Report-'+slug(T().label):'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded.'+pdfMissNote())}
- catch(e){console.error(e);toast('PDF export failed: '+e.message)}
+ catch(e){console.error(e);toastErr('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
 async function exportAll(btn){PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
  save();const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;let doc=null,n=0;
  try{for(const k of Object.keys(TIERS)){let p=null;if(k===oT)p=oS;else{try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)p=cleanPlan(k,JSON.parse(r))}catch(e){}}
    if(!p)continue;TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();
    if(!invList().length||!activeFns().length)continue;doc=frame(()=>buildSharedPDF(doc));n++}}
- catch(e){console.error(e);toast('PDF export failed: '+e.message);doc=null}
+ catch(e){console.error(e);toastErr('PDF export failed: '+e.message);doc=null}
  finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK;render()}
  if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${localDate()}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF.`+pdfMissNote())}
  else if(!n)toast('No plans to export yet. Build at least one first.');
@@ -783,7 +801,7 @@ function ppImport(texts){snapshot('Partner import');let add=0,upd=0,bad=0;const 
   ps.forEach(p=>{p.imported=ppToday();const i=L.findIndex(x=>ppKey(x.org)===ppKey(p.org));if(i>=0){L[i]=p;upd++}else{L.push(p);add++}})});
  L.sort((a,b)=>a.org.localeCompare(b.org));render();
  if(storeSize()>STORE_WARN)setTimeout(()=>toast('Browser storage for this site is nearly full. Use Save progress to keep a copy, and remove partners you no longer need.'),2400);
- const msg=[add?add+' partner'+(add===1?'':'s')+' added':'',upd?upd+' updated':'',bad?(add||upd?`${bad} file${bad===1?'':'s'} skipped (not a contact sheet)`:why):''].filter(Boolean).join(', ');const sim=L.filter(p=>ppSimilar(p).length).length;if(msg)toast(msg+(sim?`. ${sim} have very similar names: check them`:''),add+upd>0&&!!UNDO)}
+ const msg=[add?add+' partner'+(add===1?'':'s')+' added':'',upd?upd+' updated':'',bad?(add||upd?`${bad} file${bad===1?'':'s'} skipped (not a contact sheet)`:why):''].filter(Boolean).join(', ');const sim=L.filter(p=>ppSimilar(p).length).length;if(msg)(add+upd?toast:toastErr)(msg+(sim?`. ${sim} have very similar names: check them`:''),add+upd>0&&!!UNDO)}
 function ppFlags(p){const f=[];if(!ppReady(p))f.push(['bad','The company marked this sheet as a draft. Some numbers may not be staffed 24/7 or may be public.']);
  if(!p.rungs.some(r=>(r.contact||'').trim()))f.push(['bad','This sheet has no contact numbers. Ask the company for a completed sheet.']);
  if(ppOverdue(p))f.push(['bad',`Overdue for review since ${p.review}. Ask ${p.org} for a fresh sheet before relying on it.`]);
@@ -792,17 +810,17 @@ function ppFlags(p){const f=[];if(!ppReady(p))f.push(['bad','The company marked 
  const sim=ppSimilar(p);if(sim.length)f.push(['warn',`Another partner has a very similar name (${sim.map(x=>x.org).join('; ')}). Check they are different companies before relying on either.`]);
  if(!p.verify)f.push(['warn','No caller verification is listed. Agree one with the company.']);return f}
 function renderPartners(){const el=$('partners');if(!ppOn()){el.innerHTML='';return}const L=ppList(),od=L.filter(p=>ppOverdue(p)||!ppReady(p)).length;
- el.innerHTML=`<section class="card"><h2><span class="n">6</span>Private-sector partners</h2>
+ el.innerHTML=`<section class="card" id="s-partners"><h2><span class="n">6</span>Private-sector partners</h2>
  <p class="muted">Import the public safety contact sheets that companies, sector groups and business EOCs export from PACE Snap for Business Continuity. They hold each company's 24/7, non-public numbers, in the order to try them. They are numbers <b>you</b> use to reach partners, so they stay out of your shared plan, its CSV and the plain-text copy.</p>
  <div class="row g8"><button type="button" class="btn pri sm" data-act="ppImport">Import contact sheets (CSV)</button>${L.length?`<button type="button" class="btn sm" data-act="ppPdf">Partner directory (PDF)</button><button type="button" class="btn sm" data-act="ppCsv">Partner directory (CSV)</button>`:''}<span class="chip">${L.length} partner${L.length===1?'':'s'}</span></div>
  ${od?`<div class="flag warn">${od} partner sheet${od===1?' needs':'s need'} attention: draft or overdue for review.</div>`:''}
  ${L.length?'':'<div class="tip"><b>No partners yet.</b> Ask the companies in your area to fill in the <b>Public safety contact sheet</b> in PACE Snap for Business Continuity and send you the CSV. You can select several files at once, or a combined directory from another office.</div>'}
  ${L.map((p,i)=>`<details class="pp"${L.length<=3?' open':''}><summary><b>${esc(p.org)}</b> <span class="chip">${esc(p.level||'Company')}</span> <span class="chip ${ppReady(p)&&!ppOverdue(p)?'okc':'noc'}">${!ppReady(p)?'Draft':ppOverdue(p)?'Overdue':'Review by '+esc(p.review||'?')}</span></summary>
   <div class="ppb">${ppFlags(p).map(f=>`<div class="flag ${f[0]}">${esc(f[1])}</div>`).join('')}
-  <div class="tw"><table><thead><tr><th></th><th>24/7 contact</th><th>Method</th><th>Monitored</th><th>Answered by</th></tr></thead><tbody>${p.rungs.map(r=>{const l=LEVELS[PP_RUNGS.indexOf(r.rung)];return `<tr><td><span class="lvl sm ${l.c}">${l.k}</span></td><td><b>${esc(r.contact||'(not set)')}</b></td><td>${esc(r.method)}</td><td>${esc(r.mon)}</td><td>${esc(r.by)}</td></tr>`}).join('')}</tbody></table></div>
+  <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th><span class="sr">Rung</span></th><th>24/7 contact</th><th>Method</th><th>Monitored</th><th>Answered by</th></tr></thead><tbody>${p.rungs.map(r=>{const l=LEVELS[PP_RUNGS.indexOf(r.rung)];return `<tr><td><span class="lvl sm ${l.c}">${l.k}</span></td><td><b>${esc(r.contact||'(not set)')}</b></td><td>${esc(r.method)}</td><td>${esc(r.mon)}</td><td>${esc(r.by)}</td></tr>`}).join('')}</tbody></table></div>
   <div class="grid2"><div><span class="eyebrow">Who answers / can authorize</span><div>${esc(p.auth||'(not given)')}</div></div><div><span class="eyebrow">How they verify you</span><div>${esc(p.verify||'(not given)')}</div></div></div>
   ${p.caps.length?`<div><span class="eyebrow">They can help with</span><ul class="alts">${p.caps.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
-  ${p.locs.length?`<div class="tw"><table><thead><tr><th>Site</th><th>Address</th><th>On-site 24/7</th><th>Before you arrive</th></tr></thead><tbody>${p.locs.map(l=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.addr)}</td><td>${esc(l.contact)}</td><td>${esc(l.notes)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${p.locs.length?`<div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Site</th><th>Address</th><th>On-site 24/7</th><th>Before you arrive</th></tr></thead><tbody>${p.locs.map(l=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.addr)}</td><td>${esc(l.contact)}</td><td>${esc(l.notes)}</td></tr>`).join('')}</tbody></table></div>`:''}
   <div class="row g8"><span class="muted fs125">${esc(p.area||'')}${p.area?' · ':''}Exported ${esc(p.exported||'?')} · imported ${esc(p.imported||'?')}</span><button type="button" class="btn sm" data-act="ppDel" data-k="${esc(ppKey(p.org))}">${PPDEL===ppKey(p.org)?'Remove? Click again':'Remove'}</button></div></div></details>`).join('')}
  <div class="flag warn">Partner numbers are not for public release. Keep exports of this directory inside public safety.</div></section>`}
 function buildPPCSV(){const rows=[PP_COLS];ppList().forEach(p=>{const base=[PP_SCHEMA,p.exported||'',p.review||'',p.status||'',p.org,p.level||''];
@@ -835,8 +853,8 @@ function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',
   doc.text('Contains non-public numbers. Public safety use only. Built with PACE Snap.',M,H-28);doc.text(`Page ${pg} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`Private-sector partner directory - ${who}`,subject:'24/7 non-public partner contacts',creator:'PACE Snap'});return doc}
 async function exportPPPDF(btn){PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
- try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.'+pdfMissNote())}catch(e){console.error(e);toast('PDF export failed: '+e.message)}
+ try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.'+pdfMissNote())}catch(e){console.error(e);toastErr('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 let PPDEL='';
 /* ================= onboarding, save/load, csv, events ================= */
@@ -891,7 +909,7 @@ function wzBody(){const T_=T();
  case 3:{const groups=[...new Set(allAssets().map(a=>a.g))],inv=invList(),paths=new Set(inv.flatMap(a=>a.path)).size;
   return `<p>Check <b>only what you really carry and can operate today</b>. The kit starts empty on purpose, so the plan reflects reality and not wishes.</p>
   <div class="wzmeter ${paths>=4?'ok':''}"><b>${inv.length}</b> in your kit, on <b>${paths}</b> different path${paths===1?'':'s'}. ${paths>=4?'That is enough for a full four-rung ladder.':`You need methods on at least four different paths. Add ${4-paths} more.`}</div>
-  ${groups.map(g=>`<div><h4 class="wzh">${esc(g)}</h4><div class="assets">${allAssets().filter(a=>a.g===g).map(a=>`<button type="button" class="asset" data-act="wzInv" data-id="${esc(a.id)}" aria-pressed="${!!S.inv[a.id]}"><span class="nm">${esc(a.name)}<span class="ck">${S.inv[a.id]?'✓ In kit':'+ Add'}</span></span><span class="nt">${esc(a.note)}</span><span class="tags">${pathChips(a)}</span></button>`).join('')}</div></div>`).join('')}
+  ${groups.map(g=>`<div><h3 class="wzh">${esc(g)}</h3><div class="assets">${allAssets().filter(a=>a.g===g).map(a=>`<button type="button" class="asset" data-act="wzInv" data-id="${esc(a.id)}" aria-pressed="${!!S.inv[a.id]}"><span class="nm">${esc(a.name)}<span class="ck">${S.inv[a.id]?'✓ In kit':'+ Add'}</span></span><span class="nt">${esc(a.note)}</span><span class="tags">${pathChips(a)}</span></button>`).join('')}</div></div>`).join('')}
   <details class="addit"><summary>Something not listed? Add your own</summary><div class="grid2"><label class="fld">Item name<input type="text" id="w-cn" placeholder="e.g. Spare Verizon hotspot"></label><label class="fld">Module<select id="w-cg">${groups.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label><label class="fld">Path it rides<select id="w-cp">${Object.entries(PATHS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label class="fld">Mode<input type="text" id="w-cm" placeholder="Voice, text, data"></label><label class="fld">It needs<select id="w-cc"><option value="">Nothing special</option>${Object.entries(CONDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><div><button type="button" class="btn sm" data-act="wzAddAsset">Add to kit</button></div></details>
   ${wzTip('Count the <b>paths</b>, not the devices. Three phones on one carrier are still one path.')}`}
  case 4:{const inv=invList();
@@ -930,26 +948,32 @@ function wzBody(){const T_=T();
  case 9:{const G=gates(),Fs=activeFns();const fix={'Complete':6,'Monitored':7,'Distinguishable':5,'Feasible':4,'Survives every drill':3};
   return `<p>Two checks run on your plan: <b>outage drills</b> (does each ladder keep working when networks, power or sites fail?) and <b>readiness gates</b> (the CISA criteria plus monitoring).</p>
   <div class="wzcard"><b>Drills</b>${Fs.map(f=>{const ok=SCEN.filter(s=>drillF(f.id,s).ok).length;return `<div class="row g8"><span class="st ${ok===SCEN.length?'ok':'no'}">${ok}/${SCEN.length}</span><span>${esc(f.name)}</span></div>`}).join('')}</div>
-  <div class="wzgates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>${fix[g.k]?`<button type="button" class="btn sm" data-act="onbGo" data-i="${fix[g.k]}">Fix this</button>`:''}`:''}${g.att?`<label class="row g6 mt4"><input type="checkbox" data-act="wzAtt" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I confirm this</label>`:''}</div></div>`).join('')}</div>
+  <div class="gates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>${fix[g.k]?`<button type="button" class="btn sm" data-act="onbGo" data-i="${fix[g.k]}">Fix this</button>`:''}`:''}${g.att?`<label class="row g6 mt4"><input type="checkbox" data-act="wzAtt" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I confirm this</label>`:''}</div></div>`).join('')}</div>
   ${wzTip('Open items are not failures. They are your to-do list before testing.')}`}
  default:{const G=gates(),ok=G.filter(g=>g.ok).length;
   return `<p>Your plan: <b>${ok} of ${G.length}</b> readiness checks passing${ok===G.length?'. It is ready for testing.':'. Finish the open items any time from the full app.'}</p>
   <div class="wzcard"><b>Take it with you</b><div class="row g8"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="saveFile">Save progress</button><button type="button" class="btn" data-act="csv">Export CSV</button></div><span class="muted fs125">The shared plan is what you give to others. Save progress lets you continue later or on another device.</span></div>
   <div class="wzcard"><b>Now test it</b><ol><li>Make a real two-way contact on each rung, starting with the lowest.</li><li>Write the date in "Last tested" and repeat on the schedule you set.</li><li>Print a copy and keep it where you can find it without power or network.</li></ol></div>
   <div class="wzcard"><b>What next?</b><span class="muted fs13">The same flow works for a Unit, Agency, State or Region plan: pick a tier at the top of the full app. Use <b>Guided setup</b> any time to come back here.</span></div>`}}}
-function wzRender(){if(RECOVER===TIER){$('onb').hidden=true;return}try{frame(wzRender0)}catch(e){showRecovery(e)}}
+function wzRender(){if(RECOVER===TIER){$('onb').hidden=true;return}const fk=focusKey();try{frame(wzRender0);focusRestore(fk)}catch(e){showRecovery(e)}}
 function wzRender0(){const st=WZ[ONB],last=ONB===WZ.length-1,card=$('onbC'),old=$('onbB');const top=old?old.scrollTop:0;
- card.innerHTML=`<div class="wzh0"><div class="row jsb g8"><span class="mstep">Step ${ONB+1} of ${WZ.length} · ${st.n}</span><button type="button" class="btn sm" data-act="onbClose">Save and exit</button></div><h2 id="onbT">${st.t}</h2><div class="wzp" role="progressbar" aria-valuemin="1" aria-valuemax="${WZ.length}" aria-valuenow="${ONB+1}"><i></i></div></div>
+ card.innerHTML=`<div class="wzh0"><div class="row jsb g8"><span class="mstep">Step ${ONB+1} of ${WZ.length} · ${st.n}</span><button type="button" class="btn sm" data-act="onbClose">Save and exit</button></div><h2 id="onbT">${st.t}</h2><div class="wzp" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="${WZ.length}" aria-valuenow="${ONB+1}"><i></i></div></div>
  <div class="wzb" id="onbB">${wzBody()}</div>
  <div class="wzf"><div class="dots" role="group" aria-label="Steps">${WZ.map((x,i)=>`<button type="button" data-act="onbGo" data-i="${i}" aria-label="Step ${i+1}: ${x.n}" ${i===ONB?'aria-current="step"':''}></button>`).join('')}</div>
- <div class="row g8">${ONB>0?'<button type="button" class="btn" data-act="onbBack">Back</button>':''}<button type="button" class="btn pri" data-act="${last?'onbClose':'onbNext'}">${last?'Finish':'Next'}</button></div></div>`;
+ <div class="row g8">${ONB>0?'<button type="button" class="btn" data-act="onbBack">Back</button>':''}<button type="button" class="btn pri" data-act="${last?'onbClose':'onbNext'}"${last?' data-fin="1"':''}>${last?'Finish':'Next'}</button></div></div>`;
  card.querySelector('.wzp i').style.width=(ONB+1)/WZ.length*100+'%'; /* set through CSSOM: the CSP blocks style="" attributes */
  const nb=$('onbB');if(nb)nb.scrollTop=top}
-function onbOpen(){if(TIER!=='personal'){save();TIER='personal';loadState();render()}
+/* The page behind the guided setup is inert while it is open (D2), and focus returns to the opener when it closes (D1). */
+let ONB_OPENER=null;
+const pageInert=on=>{for(const sel of ['header','main']){const el=typeof document.querySelector==='function'&&document.querySelector(sel);if(el)el.inert=on}};
+function onbOpen(){ONB_OPENER=focusKey();const switched=TIER!=='personal';if(switched){save();disarm();TIER='personal';loadState();render()}
  if(RECOVER===TIER)return;
- let n=0;try{n=+localStorage.getItem('pace-snap-onb-step')||0}catch(e){}ONB=Math.min(Math.max(n,0),WZ.length-1);wzRender();$('onb').hidden=false;$('onbC').focus()}
-function onbClose(){$('onb').hidden=true;wzStore();render();persist('pace-snap-onb','1')}
-function wzGo(i){if(i>ONB){if(ONB===2&&!activeFns().length)return toast('Keep at least one reason switched on');if(ONB===3&&!invList().length)return toast('Add at least one method you have')}
+ let n=0;try{n=+localStorage.getItem('pace-snap-onb-step')||0}catch(e){}ONB=Math.min(Math.max(n,0),WZ.length-1);wzRender();$('onb').hidden=false;pageInert(true);$('onbC').focus();
+ if(switched)toast('Guided setup builds your Personal plan, so the Personal tier is now open.')}
+/* Finishing the last step starts the next visit from the beginning; "Save and exit" resumes where you left off (D6). */
+function onbClose(finished){$('onb').hidden=true;pageInert(false);if(finished===true)ONB=0;wzStore();render();persist('pace-snap-onb','1');focusRestore(ONB_OPENER||{sel:'[data-act="help"]'});ONB_OPENER=null}
+/* Jumping forward (Next or a step dot) checks every step passed over, and stops at the first that is not done. */
+function wzGo(i){if(i>ONB)for(let s=ONB;s<i;s++){const why=s===2&&!activeFns().length?'Keep at least one reason switched on':s===3&&!invList().length?'Add at least one method you have':'';if(why){toast(why);if(s===ONB)return;i=s;break}}
  ONB=Math.min(Math.max(i,0),WZ.length-1);wzStore();render();wzRender();const b=$('onbB');if(b)b.scrollTop=0;$('onbC').focus()}
 function wzIn(t,w,ev){const id=t.dataset.id;const text=['who','base','contact','rd','sched','tested','altc','altn'].includes(w);if(text!==(ev==='input'))return;
  const all=()=>activeFns();
@@ -1026,12 +1050,12 @@ function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isO
 function saveFile(){save();const plans={};
  Object.keys(TIERS).forEach(k=>{if(k===TIER){plans[k]=S;return}try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)plans[k]=cleanPlan(k,JSON.parse(r))}catch(e){}});
  dl(`PACE-Snap-Save-${slug(S.who)}-${localDate()}.json`,JSON.stringify({app:'pace-snap',version:PLAN_V,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
-function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('That file is not a PACE Snap save')}
- if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toast('That file is not a PACE Snap save');
- if(typeof o.version==='number'&&o.version>PLAN_V)return toast('This file is from a newer version of PACE Snap. Reload the page to update, then try again.');
+function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toastErr('That file is not a PACE Snap save')}
+ if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toastErr('That file is not a PACE Snap save');
+ if(typeof o.version==='number'&&o.version>PLAN_V)return toastErr('This file is from a newer version of PACE Snap. Reload the page to update, then try again.');
  /* Validate every plan first; only plans that pass are written to localStorage. */
  const mem={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const c=cleanPlan(k,o.plans[k]);if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
- if(!n)return toast(skip?'None of the plans in that file could be opened':'No plans found in that file');
+ if(!n)return toastErr(skip?'None of the plans in that file could be opened':'No plans found in that file');
  /* Only the tiers in the file are replaced (D6). If any of them already holds a plan, ask first. */
  save();const pl={mem,n,skip,tier:o.tier},hit=Object.keys(mem).filter(k=>{try{const r=localStorage.getItem(planKey(k));return r&&planHasData(JSON.parse(r))}catch(e){return false}});
  if(hit.length){disarm();PENDINGLOAD={...pl,hit};render();window.scrollTo({top:0});return}
@@ -1089,13 +1113,14 @@ function loadSample(){const t=T(),keep=S.partners||[];S=fresh();S.sample=true;S.
 const ACT={
  sample:()=>{if(planHasData(S)&&!SAMPLEARM){SAMPLEARM=true;render();clearTimeout(ACT.h);ACT.h=setTimeout(()=>{SAMPLEARM=false;render()},5000);return}SAMPLEARM=false;snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
  undo:()=>undo(),
+ toastClose:()=>{const t=$('toast');for(const c of ['show','act','err'])t.classList.remove(c)},
  loadConfirm:()=>{const p=PENDINGLOAD;PENDINGLOAD=null;if(p)applyLoad(p)},
  loadCancel:()=>{PENDINGLOAD=null;render();toast('Nothing was loaded')},
  eraseAll:()=>{if(!ERASEARM){ERASEARM=true;render();clearTimeout(ACT.eh);ACT.eh=setTimeout(()=>{ERASEARM=false;render()},5000);return}ERASEARM=false;ERASED=true;
   try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('pace-snap'))localStorage.removeItem(k)}}catch(e){}
   toast('All PACE Snap data on this device was erased');try{window.location.reload()}catch(e){}},
  allPdf:(d,el)=>exportAll(el),
- help:()=>onbOpen(),onbClose:()=>onbClose(),onbNext:()=>wzGo(ONB+1),onbBack:()=>wzGo(ONB-1),onbGo:d=>wzGo(+d.i),
+ help:()=>onbOpen(),onbClose:d=>onbClose(d.fin==='1'),onbNext:()=>wzGo(ONB+1),onbBack:()=>wzGo(ONB-1),onbGo:d=>wzGo(+d.i),
  wzSample:()=>{if(planHasData(S)&&!WZSAMPLEARM){WZSAMPLEARM=true;wzRender();clearTimeout(ACT.wh);ACT.wh=setTimeout(()=>{WZSAMPLEARM=false;if(!$('onb').hidden)wzRender()},5000);return}WZSAMPLEARM=false;onbClose();snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
  wzFn:d=>{S.fns[+d.idx].on=!S.fns[+d.idx].on;wzSync()},
  wzFnAdd:d=>{const n=(d.n||($('w-newfn').value||'')).trim();if(!n)return toast('Name the reason first');const id='f'+Date.now();S.fns.push({id,name:n,type:d.n?'any':$('w-newtype').value,on:true,custom:true});wzSync()},
@@ -1148,19 +1173,25 @@ const CHG={
  mon:t=>{const o=monSet(curTab(),t.dataset.id);const df=monDefault(asset(t.dataset.id));o.m=t.value;if(o.m==='trig'){o.t=o.t||[...(df.t.length?df.t:DEFT)];if(o.rd===undefined)o.rd='15 minutes'}render()},
  cad:t=>{const f=curTab(),id=t.dataset.id;if(!okId(f)||!okId(id)||!own(CAD,t.value))return;(S.cad[f]=S.cad[f]||dict())[id]=t.value;save();light()},
  fntype:t=>{const f=S.fns[+t.dataset.idx];f.type=t.value;delete S.manual[f.id];render()},
+ theme:t=>{applyTheme(t.value);persist('pace-snap-theme',THEME)},
  fnpri:t=>{S.fns[+t.dataset.idx].pri=+t.value;render()}};
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){if(a.type!=='checkbox')e.preventDefault();ACT[a.dataset.act](a.dataset,a)}});
 document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');if(k.some(x=>BADKEY.has(x)||x===''))return;let o=S;for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=='object')o[k[i]]=dict();o=o[k[i]]}o[k[k.length-1]]=t.value;save();lightSoon()});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg)CHG[t.dataset.chg](t);else if(t.dataset.rer)render()});
-document.addEventListener('keydown',e=>{if($('onb').hidden)return;if(e.key==='Escape')onbClose();else if(e.key==='Tab'){const f=[...$('onbC').querySelectorAll('button,input,select')];if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i===f.length-1)){e.preventDefault();f[0].focus()}}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg)CHG[t.dataset.chg](t);else if(t.dataset.rer)setTimeout(render,0)}); /* after the focus has moved on, so render() keeps it there */
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.classList&&e.target.classList.contains('fname')){e.preventDefault();e.target.blur();return}
+ if($('onb').hidden)return;if(e.key==='Escape')onbClose();else if(e.key==='Tab'){const f=[...$('onbC').querySelectorAll('button,input,select,textarea,summary')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i===f.length-1)){e.preventDefault();f[0].focus()}}});
 $('onb').addEventListener('click',e=>{if(e.target===$('onb'))onbClose()});
 $('onbC').addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.w)wzIn(t,t.dataset.w,'input')});
 $('onbC').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.w)wzIn(t,t.dataset.w,'change')});
-$('ppfile').addEventListener('change',e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;if(fs.some(f=>f.size>2e6))return toast('One of those files is too large');
- Promise.all(fs.map(f=>f.text())).then(ppImport,()=>toast('Could not read that file'))});
-$('loadfile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>5e6)return toast('That file is too large');const r=new FileReader();r.onload=()=>loadFromText(String(r.result));r.onerror=()=>toast('Could not read that file');r.readAsText(f)});
+$('ppfile').addEventListener('change',e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;if(fs.some(f=>f.size>2e6))return toastErr('One of those files is too large');
+ Promise.all(fs.map(f=>f.text())).then(ppImport,()=>toastErr('Could not read that file'))});
+$('loadfile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>5e6)return toastErr('That file is too large');const r=new FileReader();r.onload=()=>loadFromText(String(r.result));r.onerror=()=>toastErr('Could not read that file');r.readAsText(f)});
 /* Another tab changed this tier's plan: show the new version here as well, without writing it back (A3). */
 window.addEventListener('storage',e=>{if(e.key!==planKey(TIER)||RECOVER===TIER)return;
  try{S=e.newValue?cleanPlan(TIER,JSON.parse(e.newValue)):fresh();KNOWNREV=storedRev(TIER);LASTSAVED=bodyOf(S);BAD=null;render();toast('Updated from another tab')}catch(err){}});
+/* Theme (D4): match the device (default), or force light or dark; remembered per device. */
+let THEME='system';
+function applyTheme(v){THEME=v==='light'||v==='dark'?v:'system';const r=document.documentElement;if(r&&r.dataset){if(THEME==='system')delete r.dataset.theme;else r.dataset.theme=THEME}}
+try{applyTheme(localStorage.getItem('pace-snap-theme'))}catch(e){}
 loadState();render();
 let seen=false;try{seen=!!localStorage.getItem('pace-snap-onb')}catch(e){}if(!seen)onbOpen();

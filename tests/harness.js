@@ -16,7 +16,7 @@ function boot(opts={}){
  const ls={getItem:k=>Object.prototype.hasOwnProperty.call(store,k)?store[k]:null,
   setItem:(k,v)=>{if(opts.quota&&opts.quota(k,v)){const e=new Error('QuotaExceededError');e.name='QuotaExceededError';throw e}store[k]=String(v)},
   removeItem:k=>{delete store[k]},key:i=>Object.keys(store)[i]??null,get length(){return Object.keys(store).length},clear:()=>{for(const k of Object.keys(store))delete store[k]}};
- const doc={activeElement:null,getElementById:el,head:{appendChild(s){if(opts.onScript)opts.onScript(s)}},body:{appendChild(){}},
+ const doc={activeElement:null,documentElement:{dataset:{}},getElementById:el,head:{appendChild(s){if(opts.onScript)opts.onScript(s)}},body:{appendChild(){}},
   addEventListener:(t,fn)=>{(listeners.doc[t]=listeners.doc[t]||[]).push(fn)},querySelectorAll:()=>[],querySelector:()=>null,
   createElement:tag=>{const e=mkEl('_'+tag,tag);if(tag==='a')e.click=()=>downloads.push({name:e.download,href:e.href});return e}};
  const blobs={};let bid=0;

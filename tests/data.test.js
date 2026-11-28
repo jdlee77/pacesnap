@@ -46,7 +46,7 @@ test('A7: missing or unreadable review dates and empty sheets are flagged',()=>{
  imp(a,csv(row('NoDate','Primary','1',{review:''}),row('Fuzzy','Primary','1',{review:'next spring'}),row('Empty','Primary','',{method:''}),row('Empty','Alternate','',{method:''})));
  const h=a.html('partners');assert.ok(h.includes('No review-by date'));assert.ok(h.includes('next spring'));assert.ok(h.includes('no contact numbers'));
  assert.equal(a.run(`S.partners.find(p=>p.org==='Empty').rungs.length`),0)});
-test('A7: a newer sheet format is reported as newer',()=>{const a=agency();imp(a,csv(row('Acme','Primary','1',{schema:'pace-snap-responder-2'})));assert.ok(a.els.toast.textContent.includes('newer format'))});
+test('A7: a newer sheet format is reported as newer',()=>{const a=agency();imp(a,csv(row('Acme','Primary','1',{schema:'pace-snap-responder-2'})));assert.ok((a.els.toast.textContent+a.els.toast.innerHTML).includes('newer format'))});
 test('A7: the formula guard round-trips, including values that already start with a quote',()=>{const a=agency();
  for(const v of ['=1+1',"'=quoted",'+1 503 555 0100','-x','@who',"''-x",'plain'])assert.equal(a.run(`unguard(parseCSV(csvCell(${JSON.stringify(v)}))[0][0])`),v)});
 test('A8: removing a function also removes its contacts from the saved plan',()=>{const a=app();a.run(`loadSample();S.fns.push({id:'fz',name:'Extra',type:'any',on:true,custom:true});render();
