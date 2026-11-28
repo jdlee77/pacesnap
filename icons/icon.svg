@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>PACE Snap</title>
+  <rect width="512" height="512" rx="96" fill="#12212A"/>
+  <g transform="translate(116 116)">
+    <rect x="0" y="168" width="48" height="112" rx="8" fill="#E35F5C"/>
+    <rect x="77" y="112" width="48" height="168" rx="8" fill="#F0913D"/>
+    <rect x="154" y="56" width="48" height="224" rx="8" fill="#E3C53A"/>
+    <rect x="231" y="0" width="48" height="280" rx="8" fill="#5BB95E"/>
+  </g>
+</svg>
