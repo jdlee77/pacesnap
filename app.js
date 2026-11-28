@@ -422,7 +422,7 @@ function renderStatus(){const s=summary(),G=gates();const n=SCEN.length-s.held;
 function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
  $('head').innerHTML=`<section class="card"><span class="eyebrow">${t.label} PACE plan</span>
  <div class="tiers" role="group" aria-label="Plan tier">${Object.entries(TIERS).map(([k,v])=>`<button type="button" data-act="tier" data-id="${k}" aria-pressed="${k===TIER}">${v.label}</button>`).join('')}</div>
- <h1>${t.h1}</h1><p class="muted">${t.intro}</p>
+ <h1 id="planh" tabindex="-1">${t.h1}</h1><p class="muted">${t.intro}</p>
  <div class="row g8"><button type="button" class="btn sm" data-act="help">Guided setup</button><button type="button" class="btn sm" data-act="saveFile">Save progress</button><button type="button" class="btn sm" data-act="loadFile">Load progress</button><button type="button" class="btn sm" data-act="allPdf">Download all plans (PDF)</button><button type="button" class="btn sm" data-act="sample">${SAMPLEARM?'Replace my plan? Click again':'Load sample plan'}</button><label class="themesel">Theme<select id="theme" data-chg="theme">${[['system','Match device'],['light','Light'],['dark','Dark']].map(([k,v])=>`<option value="${k}" ${THEME===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
  <nav class="secnav" aria-label="Sections"><a href="#s-fns">1 Reasons</a><a href="#s-kit">2 Kit</a><a href="#s-plan">3 Ladders</a><a href="#s-matrix">Shared plan</a><a href="#s-drill">4 Stress test</a><a href="#s-ready">5 Ready and share</a>${ppOn()?'<a href="#s-partners">6 Partners</a>':''}</nav>
  ${BACKUP?`<div class="flag warn" role="status"><b>Part of this plan couldn't be read and was left out:</b> ${esc(BACKUP.drops.join(', '))}. The original was kept as a backup on this device.<div class="row g8 mt6"><button type="button" class="btn sm" data-act="backupGet">Download original</button><button type="button" class="btn sm" data-act="backupHide">Dismiss</button></div></div>`:''}
@@ -519,11 +519,11 @@ function listenRows(){const it=monSummary();
 function renderMatrix(){const Fs=activeFns();if(!invList().length||!Fs.length){$('matrix').innerHTML='';return}
  const rows=listenRows();
  $('matrix').innerHTML=`<section class="card" id="s-matrix"><div class="printonly"><h1>How to reach ${esc(S.who||T().label)}</h1><p>${esc(T().label)} PACE plan${S.base?' · '+esc(S.base):''} · printed ${localDate()}</p></div><h3>Shared plan preview</h3><p class="muted">This is what others see: for each reason to reach you, who to try first, how, and when you are listening. Download it in section 5.</p>
- <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table class="mx"><thead><tr><th>Reason</th>${LEVELS.map(l=>`<th><span class="lvl sm ${l.c}">${l.k}</span> ${l.name}</th>`).join('')}</tr></thead><tbody>${Fs.map(f=>{const v=view(f.id);
+ <div class="tw" tabindex="0" role="region" aria-label="Shared plan preview table"><table class="mx"><thead><tr><th>Reason</th>${LEVELS.map(l=>`<th><span class="lvl sm ${l.c}">${l.k}</span> ${l.name}</th>`).join('')}</tr></thead><tbody>${Fs.map(f=>{const v=view(f.id);
   return `<tr><td><b>${esc(f.name)}</b><div class="sc-brief">${esc(fnSub(f))}</div>${T().ro&&f.ro?`<div class="sc-brief">Reach-out: ${esc(f.ro)}</div>`:''}</td>${v.rows.map(r=>`<td class="mxc l${r.l.c}">${r.A?`<b>${esc(r.contact||'(add contact)')}</b><div class="sc-brief">${esc(r.A.name)}</div><div class="sc-brief">${esc(monShort(r.mon))}</div>`:'<span class="muted">empty</span>'}</td>`).join('')}</tr>`}).join('')}</tbody></table></div></section>
  ${altList().length?`<section class="card"><h3>Backup methods</h3><p class="muted">Also reachable by, in any order:</p><ul class="alts">${altList().map(x=>`<li>${esc(altLine(x))}</li>`).join('')}</ul></section>`:''}
  <section class="card"><h3>When you start listening</h3><p class="muted">Anything that is not always monitored needs a trigger, and callers need to know it. The plan is all-hazards: triggers are conditions of the plan, not types of incident.</p>
- <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>When</th><th>You are monitoring</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${r[1].map(x=>`<div>${esc(itemLine(x))}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`}
+ <div class="tw" tabindex="0" role="region" aria-label="When you start listening table"><table><thead><tr><th>When</th><th>You are monitoring</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${r[1].map(x=>`<div>${esc(itemLine(x))}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`}
 function renderDrill(){const Fs=activeFns();if(!invList().length||!Fs.length){$('drill').innerHTML='';return}
  let tot=0,pass=0;
  const rows=SCEN.map(s=>{return `<tr><td><div class="sc-name">${s.name}</div><div class="sc-brief">${s.brief}</div></td>${Fs.map(f=>{const d=drillF(f.id,s);tot++;if(d.ok)pass++;
@@ -531,7 +531,7 @@ function renderDrill(){const Fs=activeFns();if(!invList().length||!Fs.length){$(
  $('drill').innerHTML=`<section class="card" id="s-drill"><h2><span class="n">4</span>Stress test</h2>
  <p class="muted">Each scenario knocks out paths and conditions. A cell shows the highest rung still standing for that function. ✕ means the function is lost.</p>
  <div class="row"><span class="big">${pass}/${tot}</span><span class="muted">function-scenarios held</span></div>
- <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Scenario</th>${Fs.map(f=>`<th>${esc(f.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="tw" tabindex="0" role="region" aria-label="Stress test table"><table><thead><tr><th>Scenario</th>${Fs.map(f=>`<th>${esc(f.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
  <div class="tip">Scenario rules are planning assumptions, not engineering analysis. Treat a pass as "worth testing," not as proof. Drills assume the plan has been activated, except the overnight and different-gear drills, which test an ordinary day.</div></section>`}
 function schedule(){const t=[];activeFns().forEach(f=>view(f.id).rows.forEach(r=>{if(!r.A)return;const d=new Date();d.setDate(d.getDate()+CAD[r.cad]);t.push({f,r,d})}));return t.sort((a,b)=>a.d-b.d)}
 function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
@@ -540,7 +540,7 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  <div class="ready ${ready?'yes':'no'}"><span class="big">${G.filter(g=>g.ok).length}/${G.length}</span><div class="fx1 minw200"><b>${ready?'Ready for testing':'Not ready for testing yet'}</b><p class="muted">${ready?'Run the first test below with your far end, then share the PDF.':'Each open gate below says what is missing. A PDF exported now is marked Draft.'}</p></div><button type="button" class="btn pri" data-act="pdf">Download shared plan</button></div>
  <div class="gates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>`:''}${g.att?`<label class="row g6 mt6 fs13"><input type="checkbox" id="att-${g.att}" data-act="attest" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I've confirmed this</label>${!g.ok&&S.attest[g.att]&&g.miss?`<div class="miss">${esc(g.miss)}</div>`:''}`:''}</div></div>`).join('')}</div></section>
  <section class="card"><h3>First tests</h3><p class="muted">Dated from today by each rung's cadence. A test means a real two-way exchange with your far end, not a signal check.</p>
- <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
+ <div class="tw" tabindex="0" role="region" aria-label="First tests table"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
  <section class="card"><h3>Share</h3><p class="muted">The <b>shared plan</b> is the one to give to others: how to reach you and when you are listening. The <b>planning report</b> adds the drills, gates, and reasoning for your own files.</p>
  <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button><button type="button" class="btn" data-act="eraseAll">${ERASEARM?'Erase every plan and partner on this device? Click again':'Erase all data on this device'}</button></div>
  <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include names and contact details in the CSV: plan name and area, numbers, frequencies, call signs, owners, reach-out points, modes, schedules, triggers, test dates and notes. Leave off when compiling plans across organizations: the CSV then keeps only the plan's structure and timing (functions, kit, monitoring, RTOs and start-up times).</label>
@@ -589,7 +589,9 @@ function snapshot(label,tiers=[TIER]){save();const t={};tiers.forEach(k=>{let ra
 function undo(){const u=UNDO;if(!u)return;UNDO=null;disarm();let cur=null;
  for(const [k,raw] of Object.entries(u.tiers)){if(raw==null){try{localStorage.removeItem(planKey(k))}catch(e){}continue}
   try{const p=cleanPlan(k,JSON.parse(raw));p.rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(p));if(k===u.tier)cur=p}catch(e){}}
- TIER=u.tier;loadState();if(cur){S=cur;LASTSAVED=''}render();toast(u.label+' undone')}
+ TIER=u.tier;loadState();if(cur){S=cur;LASTSAVED=''}render();toast(u.label+' undone');focusPlan()}
+/* After Undo or Start over the control used is gone or the page moved to the top: focus the plan heading (QA N6). */
+const focusPlan=()=>{const h=$('planh');if(h&&typeof h.focus==='function')h.focus({preventScroll:true})};
 /* Anything in this plan worth confirming before it is replaced: kit, name, partners or contacts. */
 const planHasData=p=>Object.keys(p.inv||{}).length>0||!!(p.who||'').trim()||(p.partners||[]).length>0||Object.values(p.contact||{}).some(m=>Object.values(m||{}).some(v=>String(v||'').trim()));
 
@@ -604,9 +606,11 @@ function planText(){const Fs=activeFns();let t=`${S.sample?'SAMPLE PLAN: made-up
 /* Self-hosted copies (see vendor/README.md): jsPDF 4.2.1 and jspdf-autotable 5.0.9. Loaded on first PDF export only. */
 const PDF_LIBS=['vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js','vendor/pdf-font.js'];
 /* A script that neither loads nor fails within 15 s counts as failed, so the export button never stays stuck. */
-const loadScript=(src,ms=15000)=>new Promise((ok,no)=>{const s=document.createElement('script');const t=setTimeout(()=>{s.onload=s.onerror=null;no(new Error('Timed out loading '+src))},ms);
- s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=e=>{clearTimeout(t);no(e)};document.head.appendChild(s)});
-const PDF_FAIL='Couldn\'t load the PDF engine. Check your connection and click again to retry.';
+const loadScript=(src,ms=15000)=>new Promise((ok,no)=>{const s=document.createElement('script');const t=setTimeout(()=>{s.onload=s.onerror=null;s.remove();no(new Error('Timed out loading '+src))},ms);
+ s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=e=>{clearTimeout(t);s.remove();no(e)};document.head.appendChild(s)});
+/* A timed-out script element is removed, so a retry adds a fresh one; after a second failure, suggest reloading (QA N5). */
+let PDF_FAILS=0;
+const PDF_FAIL_MSG=()=>++PDF_FAILS>1?'Still couldn\'t load the PDF engine. Reload the page (with a connection) and try again.':'Couldn\'t load the PDF engine. Check your connection and click again to retry.';
 const needPlan=()=>{if(invList().length&&activeFns().length)return true;toast('Pick your kit and turn on at least one function first, then download the plan.');return false};
 async function loadPdfLibs(){if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(PDF_LIBS[0]);if(!window.jspdf.jsPDF.API.autoTable)await loadScript(PDF_LIBS[1]);
  /* The embedded font is optional: without it PDFs fall back to Helvetica (Latin-1 only). */
@@ -635,6 +639,8 @@ function pdfHeading(doc,ti,sub,x,y,right,size,muted,upper){doc.setFont(PF,'norma
  doc.setFont(PF,'bold');doc.setFontSize(size);const lines=doc.splitTextToSize(upper?ti.toUpperCase():ti,right-x-sw),lh=size*1.2;doc.text(lines,x,y);
  if(sub){doc.setFont(PF,'normal');doc.setFontSize(8.5);doc.setTextColor(...muted);doc.text(sub,right,y,{align:'right'})}
  return{yy:y+(lines.length-1)*lh}}
+/* One line cut to width with "..." (running headers, QA N2). */
+const pdfFit=(doc,s,w)=>{if(doc.getTextWidth(s)<=w)return s;while(s.length&&doc.getTextWidth(s+'...')>w)s=s.slice(0,-1);return s.trimEnd()+'...'};
 const pdfMissNote=()=>PDF_MISS.size?` Some characters can't be printed and show as "?": ${[...PDF_MISS].slice(0,8).join(' ')}${PDF_MISS.size>8?' …':''}`:'';
 function buildPDF(){
  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});pdfFont(doc);
@@ -661,7 +667,8 @@ function buildPDF(){
  section('PACE matrix',`${Fs.length} essential function${Fs.length===1?'':'s'}`);
  doc.autoTable({...base,startY:y,head:[['Function',...LEVELS.map(l=>l.k+'  '+l.name)]],
   body:Fs.map(f=>{const v=view(f.id);return[pdfSafe(f.name)+'\n'+pdfSafe(fnSub(f))+(t.ro&&f.ro?'\nReach-out: '+pdfSafe(f.ro):''),...v.rows.map(r=>r.A?pdfSafe(r.A.name)+'\n'+pdfSafe(r.contact||'(no contact)')+(t.owner&&r.owner?' | '+pdfSafe(r.owner):''):'(empty)')]}),
-  columnStyles:{0:{cellWidth:96,fontStyle:'bold'}},
+  /* Fixed rung widths: a long unbroken contact (a meeting link) wraps inside its cell instead of taking the page (QA N1). */
+  columnStyles:{0:{cellWidth:96,fontStyle:'bold'},...Object.fromEntries([1,2,3,4].map(i=>[i,{cellWidth:(CW-96)/4}]))},
   didParseCell:d=>{if(d.section==='body'&&d.column.index>0){d.cell.styles.lineWidth={left:2.5,top:.5,right:.5,bottom:.5};d.cell.styles.lineColor=C.line;d.cell.styles.fontSize=7.5}}});
  after();
  section('Readiness gates','NCSWIC criteria: feasible, acceptable, suitable, distinguishable, complete');
@@ -670,7 +677,7 @@ function buildPDF(){
  after();
  let held=0,tot=0;const mtx=SCEN.map(s=>Fs.map(f=>{const d=drillF(f.id,s);tot++;if(d.ok)held++;return d}));
  section('Stress test results',`${held} of ${tot} function-scenarios held`);
- doc.autoTable({...base,startY:y,head:[['Scenario',...Fs.map(f=>pdfSafe(f.name))]],body:SCEN.map((s,si)=>[pdfSafe(s.name),...mtx[si].map(d=>d.ok?LEVELS[d.lvl].k+'  '+LEVELS[d.lvl].name:'LOST')]),columnStyles:{0:{cellWidth:Fs.length>5?120:170}},styles:{...base.styles,fontSize:Fs.length>5?7:8.5},
+ doc.autoTable({...base,startY:y,head:[['Scenario',...Fs.map(f=>pdfSafe(f.name))]],body:SCEN.map((s,si)=>[pdfSafe(s.name),...mtx[si].map(d=>d.ok?LEVELS[d.lvl].k+'  '+LEVELS[d.lvl].name:'LOST')]),columnStyles:{0:{cellWidth:Fs.length>5?120:170},...Object.fromEntries(Fs.map((f,i)=>[i+1,{cellWidth:(CW-(Fs.length>5?120:170))/Fs.length}]))},styles:{...base.styles,fontSize:Fs.length>5?7:8.5},
   didParseCell:d=>{if(d.section==='head'&&d.column.index>0)d.cell.styles.halign='center';if(d.section!=='body')return;
    if(d.column.index>0){const r=mtx[d.row.index][d.column.index-1];d.cell.styles.halign='center';d.cell.styles.fontStyle='bold';if(r.ok){d.cell.styles.fillColor=C.lv[r.lvl];d.cell.styles.textColor=C.ink}else{d.cell.styles.fillColor=C.badBg;d.cell.styles.textColor=C.bad}}}});
  y=doc.lastAutoTable.finalY+8;doc.setFont(PF,'italic');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
@@ -707,7 +714,7 @@ function buildPDF(){
  const n=doc.getNumberOfPages();
  for(let p=1;p<=n;p++){doc.setPage(p);
   if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont(PF,'bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(p>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(t.doc+'  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
+  if(p>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(pdfFit(doc,t.doc+'  |  '+who.toUpperCase(),W-2*M-150),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
   doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont(PF,'normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Built with PACE Snap. Framework: NCSWIC, "Leveraging the PACE Plan into the Emergency Communications Ecosystem" (2023).',M,H-28);doc.text(`Page ${p} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`${t.label} PACE Plan - ${who}`,subject:'PACE communications plan',creator:'PACE Snap'});return doc}
@@ -754,19 +761,19 @@ function buildSharedPDF(into){
  const n=doc.getNumberOfPages();
  for(let p=p0;p<=n;p++){doc.setPage(p);
   if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont(PF,'bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(p>p0){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('HOW TO REACH  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
+  if(p>p0){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(pdfFit(doc,'HOW TO REACH  |  '+who.toUpperCase(),W-2*M-150),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
   doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont(PF,'normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Keep a printed copy where you can find it without power or network. Built with PACE Snap. Framework: NCSWIC PACE guidance (2023).',M,H-28);doc.text(`Page ${p-p0+1} of ${n-p0+1}`,W-M,H-28,{align:'right'})}
  if(!into)doc.setProperties({title:`How to reach ${who}`,subject:'PACE contact plan',creator:'PACE Snap'});return doc}
 async function exportPDF(btn,kind){if(!needPlan())return;PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL_MSG());if(btn){btn.disabled=false;btn.textContent=label}return}
  try{const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=slug(S.who||T().label);
   doc.save(`${kind==='full'?'PACE-Planning-Report-'+slug(T().label):'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded.'+pdfMissNote())}
  catch(e){console.error(e);toastErr('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
 async function exportAll(btn){PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL_MSG());if(btn){btn.disabled=false;btn.textContent=label}return}
  save();const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;let doc=null,n=0;
  try{for(const k of Object.keys(TIERS)){let p=null;if(k===oT)p=oS;else{try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)p=cleanPlan(k,JSON.parse(r))}catch(e){}}
    if(!p)continue;TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();
@@ -841,10 +848,10 @@ function renderPartners(){const el=$('partners');if(!ppOn()){el.innerHTML='';ret
  ${L.length?'':'<div class="tip"><b>No partners yet.</b> Ask the companies in your area to fill in the <b>Public safety contact sheet</b> in PACE Snap for Business Continuity and send you the CSV. You can select several files at once, or a combined directory from another office.</div>'}
  ${L.map((p,i)=>`<details class="pp"${L.length<=3?' open':''}><summary><b>${esc(p.org)}</b> <span class="chip">${esc(p.level||'Company')}</span> <span class="chip ${ppReady(p)&&!ppOverdue(p)?'okc':'noc'}">${!ppReady(p)?'Draft':ppOverdue(p)?'Overdue':'Review by '+esc(p.review||'?')}</span></summary>
   <div class="ppb">${ppFlags(p).map(f=>`<div class="flag ${f[0]}">${esc(f[1])}</div>`).join('')}
-  <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th><span class="sr">Rung</span></th><th>24/7 contact</th><th>Method</th><th>Monitored</th><th>Answered by</th></tr></thead><tbody>${p.rungs.map(r=>{const l=LEVELS[PP_RUNGS.indexOf(r.rung)];return `<tr><td><span class="lvl sm ${l.c}">${l.k}</span></td><td><b>${esc(r.contact||'(not set)')}</b></td><td>${esc(r.method)}</td><td>${esc(r.mon)}</td><td>${esc(r.by)}</td></tr>`}).join('')}</tbody></table></div>
+  <div class="tw" tabindex="0" role="region" aria-label="${esc(p.org)} contacts"><table><thead><tr><th><span class="sr">Rung</span></th><th>24/7 contact</th><th>Method</th><th>Monitored</th><th>Answered by</th></tr></thead><tbody>${p.rungs.map(r=>{const l=LEVELS[PP_RUNGS.indexOf(r.rung)];return `<tr><td><span class="lvl sm ${l.c}">${l.k}</span></td><td><b>${esc(r.contact||'(not set)')}</b></td><td>${esc(r.method)}</td><td>${esc(r.mon)}</td><td>${esc(r.by)}</td></tr>`}).join('')}</tbody></table></div>
   <div class="grid2"><div><span class="eyebrow">Who answers / can authorize</span><div>${esc(p.auth||'(not given)')}</div></div><div><span class="eyebrow">How they verify you</span><div>${esc(p.verify||'(not given)')}</div></div></div>
   ${p.caps.length?`<div><span class="eyebrow">They can help with</span><ul class="alts">${p.caps.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
-  ${p.locs.length?`<div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Site</th><th>Address</th><th>On-site 24/7</th><th>Before you arrive</th></tr></thead><tbody>${p.locs.map(l=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.addr)}</td><td>${esc(l.contact)}</td><td>${esc(l.notes)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${p.locs.length?`<div class="tw" tabindex="0" role="region" aria-label="${esc(p.org)} sites"><table><thead><tr><th>Site</th><th>Address</th><th>On-site 24/7</th><th>Before you arrive</th></tr></thead><tbody>${p.locs.map(l=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.addr)}</td><td>${esc(l.contact)}</td><td>${esc(l.notes)}</td></tr>`).join('')}</tbody></table></div>`:''}
   <div class="row g8"><span class="muted fs125">${esc(p.area||'')}${p.area?' · ':''}Exported ${esc(p.exported||'?')} · imported ${esc(p.imported||'?')}</span><button type="button" class="btn sm" data-act="ppDel" data-k="${esc(ppKey(p.org))}">${PPDEL===ppKey(p.org)?'Remove? Click again':'Remove'}</button></div></div></details>`).join('')}
  <div class="flag warn">Partner numbers are not for public release. Keep exports of this directory inside public safety.</div></section>`}
 function buildPPCSV(){const rows=[PP_COLS];ppList().forEach(p=>{const base=[PP_SCHEMA,p.exported||'',p.review||'',p.status||'',p.org,p.level||''];
@@ -865,19 +872,19 @@ function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',
   const od=ppOverdue(p),dr=!ppReady(p);doc.setFontSize(8.5);doc.setTextColor(...(od||dr?C.bad:C.muted));doc.text(dr?'DRAFT SHEET':od?'OVERDUE: review by '+pdfSafe(p.review):'Review by '+pdfSafe(p.review||'?'),W-M,y,{align:'right'});
   doc.setDrawColor(...C.accent);doc.setLineWidth(1.5);doc.line(M,y+5,M+30,y+5);doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M+30,y+5,W-M,y+5);y+=12;
   doc.autoTable({...base,startY:y,head:[['','24/7 contact','Method','Monitored','Answered by']],body:p.rungs.map(r=>[r.rung[0],pdfSafe(r.contact),pdfSafe(r.method),pdfSafe(r.mon),pdfSafe(r.by)]),
-   columnStyles:{0:{cellWidth:22,halign:'center',fontStyle:'bold',fontSize:11},1:{cellWidth:150,fontStyle:'bold',fontSize:10}},didParseCell:d=>{if(d.section==='body'&&d.column.index===0)d.cell.styles.fillColor=C.lv[PP_RUNGS.indexOf(p.rungs[d.row.index].rung)]}});y=doc.lastAutoTable.finalY+4;
+   columnStyles:{0:{cellWidth:22,halign:'center',fontStyle:'bold',fontSize:11},1:{cellWidth:150,fontStyle:'bold',fontSize:10},2:{cellWidth:(CW-172)/3},3:{cellWidth:(CW-172)/3},4:{cellWidth:(CW-172)/3}},didParseCell:d=>{if(d.section==='body'&&d.column.index===0)d.cell.styles.fillColor=C.lv[PP_RUNGS.indexOf(p.rungs[d.row.index].rung)]}});y=doc.lastAutoTable.finalY+4;
   const info=[['Who answers / can authorize',pdfSafe(p.auth||'(not given)')],['How they verify you',pdfSafe(p.verify||'(not given)')]];if(p.caps.length)info.push(['They can help with',pdfSafe(p.caps.join('; '))]);
   doc.autoTable({...base,startY:y,body:info,columnStyles:{0:{cellWidth:150,fontStyle:'bold'}}});y=doc.lastAutoTable.finalY+4;
-  if(p.locs.length){doc.autoTable({...base,startY:y,head:[['Site','Address','On-site 24/7','Before you arrive']],body:p.locs.map(l=>[pdfSafe(l.name),pdfSafe(l.addr),pdfSafe(l.contact),pdfSafe(l.notes)]),columnStyles:{0:{cellWidth:110,fontStyle:'bold'},2:{cellWidth:100,fontStyle:'bold'}}});y=doc.lastAutoTable.finalY+4}
+  if(p.locs.length){doc.autoTable({...base,startY:y,head:[['Site','Address','On-site 24/7','Before you arrive']],body:p.locs.map(l=>[pdfSafe(l.name),pdfSafe(l.addr),pdfSafe(l.contact),pdfSafe(l.notes)]),columnStyles:{0:{cellWidth:110,fontStyle:'bold'},1:{cellWidth:(CW-210)/2},2:{cellWidth:100,fontStyle:'bold'},3:{cellWidth:(CW-210)/2}}});y=doc.lastAutoTable.finalY+4}
   y+=18});
  const n=doc.getNumberOfPages();for(let pg=1;pg<=n;pg++){doc.setPage(pg);
   if(S.sample){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont(PF,'bold');doc.setFontSize(110);doc.setTextColor(...C.bad);doc.text('SAMPLE',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(pg>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('PRIVATE-SECTOR PARTNER DIRECTORY  |  '+who.toUpperCase(),M,14);doc.setTextColor(255,170,160);doc.text('PUBLIC SAFETY USE ONLY',W-M,14,{align:'right'})}
+  if(pg>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(pdfFit(doc,'PRIVATE-SECTOR PARTNER DIRECTORY  |  '+who.toUpperCase(),W-2*M-130),M,14);doc.setTextColor(255,170,160);doc.text('PUBLIC SAFETY USE ONLY',W-M,14,{align:'right'})}
   doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont(PF,'normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Contains non-public numbers. Public safety use only. Built with PACE Snap.',M,H-28);doc.text(`Page ${pg} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`Private-sector partner directory - ${who}`,subject:'24/7 non-public partner contacts',creator:'PACE Snap'});return doc}
 async function exportPPPDF(btn){PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toastErr(PDF_FAIL_MSG());if(btn){btn.disabled=false;btn.textContent=label}return}
  try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.'+pdfMissNote())}catch(e){console.error(e);toastErr('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 let PPDEL='';
@@ -982,7 +989,7 @@ function wzBody(){const T_=T();
 function wzRender(){if(RECOVER===TIER){$('onb').hidden=true;return}const fk=focusKey();try{frame(wzRender0);focusRestore(fk)}catch(e){showRecovery(e)}}
 function wzRender0(){const st=WZ[ONB],last=ONB===WZ.length-1,card=$('onbC'),old=$('onbB');const top=old?old.scrollTop:0;
  card.innerHTML=`<div class="wzh0"><div class="row jsb g8"><span class="mstep">Step ${ONB+1} of ${WZ.length} · ${st.n}</span><button type="button" class="btn sm" data-act="onbClose">Save and exit</button></div><h2 id="onbT">${st.t}</h2><div class="wzp" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="${WZ.length}" aria-valuenow="${ONB+1}"><i></i></div></div>
- <div class="wzb" id="onbB">${wzBody()}</div>
+ <div class="wzb" id="onbB" tabindex="0" role="region" aria-label="Step content">${wzBody()}</div>
  <div class="wzf"><div class="dots" role="group" aria-label="Steps">${WZ.map((x,i)=>`<button type="button" data-act="onbGo" data-i="${i}" aria-label="Step ${i+1}: ${x.n}" ${i===ONB?'aria-current="step"':''}></button>`).join('')}</div>
  <div class="row g8">${ONB>0?'<button type="button" class="btn" data-act="onbBack">Back</button>':''}<button type="button" class="btn pri" data-act="${last?'onbClose':'onbNext'}"${last?' data-fin="1"':''}>${last?'Finish':'Next'}</button></div></div>`;
  card.querySelector('.wzp i').style.width=(ONB+1)/WZ.length*100+'%'; /* set through CSSOM: the CSP blocks style="" attributes */
@@ -1013,7 +1020,10 @@ function wzIn(t,w,ev){const id=t.dataset.id;const text=['who','base','contact','
  case 'tab':S.tab=t.value;render();wzRender();break;
  case 'swap':{const f=curTab(),ids=[...ladderIds(f)];ids[+t.dataset.i]=t.value;S.manual[f]=ids;wzSync();break}
  case 'monm':{const o={m:t.value};if(t.value==='trig'){const cur=monEff(wzUsed().find(u=>u.A.id===id).fns[0].id,id);o.t=(cur.t&&cur.t.length)?cur.t:[...DEFT];o.rd=cur.rd||'15 minutes'}wzMon(id,o);wzSync();break}}}
-const slug=x=>String(x||'plan').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'plan';
+/* File-name part: accented letters become plain ASCII (Zoë -> Zoe, Łukasz -> Lukasz, Nguyễn -> Nguyen), anything
+   else becomes "-" (QA N7). */
+const ASCII_MAP={'Ł':'L','ł':'l','Ø':'O','ø':'o','Đ':'D','đ':'d','Ħ':'H','ħ':'h','ß':'ss','Æ':'AE','æ':'ae','Œ':'OE','œ':'oe','Þ':'Th','þ':'th','ı':'i','ŀ':'l','Ŀ':'L'};
+const slug=x=>String(x||'plan').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[ŁłØøĐđĦħßÆæŒœÞþıŀĿ]/g,c=>ASCII_MAP[c]).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40).replace(/-$/,'')||'plan';
 function dl(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 /* ---- schema validation: every plan read from localStorage or a save file goes through cleanPlan ----
    It rebuilds the plan field by field from a fresh one: unknown keys are dropped, ids must pass okId, enums must be
@@ -1221,7 +1231,7 @@ const ACT={
  recoverExport:()=>{let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}dl(`PACE-Snap-${slug(T().label)}-raw-data-${localDate()}.json`,raw||JSON.stringify(S),'application/json');toast('Raw data downloaded')},
  recoverReset:()=>{if(!RECOVERARM){RECOVERARM=true;showRecovery();clearTimeout(ACT.vh);ACT.vh=setTimeout(()=>{RECOVERARM=false;if(RECOVER===TIER)showRecovery()},5000);return}
   RECOVERARM=false;try{localStorage.removeItem('pace-snap-v5-'+TIER)}catch(e){}BAD=null;RECOVER=null;S=fresh();render();window.scrollTo({top:0});toast(T().label+' plan reset')},
- reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;snapshot('Start over');const keep=S.partners||[];S=fresh();S.partners=keep;render();window.scrollTo({top:0});toast(keep.length?'Plan cleared. Partner directory kept.':'Plan cleared',true)}};
+ reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;snapshot('Start over');const keep=S.partners||[];S=fresh();S.partners=keep;render();window.scrollTo({top:0});focusPlan();toast(keep.length?'Plan cleared. Partner directory kept.':'Plan cleared',true)}};
 const CHG={
  swap:t=>{const f=curTab();const ids=[...ladderIds(f)];ids[+t.dataset.i]=t.value;S.manual[f]=ids;render()},
  mon:t=>{const o=monSet(curTab(),t.dataset.id);const df=monDefault(asset(t.dataset.id));o.m=t.value;if(o.m==='trig'){o.t=o.t||[...(df.t.length?df.t:DEFT)];if(o.rd===undefined)o.rd='15 minutes'}render()},
