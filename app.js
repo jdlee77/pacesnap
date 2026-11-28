@@ -411,7 +411,7 @@ function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
  ${PENDINGLOAD?`<div class="flag warn" role="alert"><b>Replace your ${esc(PENDINGLOAD.hit.map(k=>TIERS[k].label).join(', ').replace(/, ([^,]*)$/,' and $1'))} plan${PENDINGLOAD.hit.length===1?'':'s'} in this browser?</b> The file has ${PENDINGLOAD.n} plan${PENDINGLOAD.n===1?'':'s'}. Plans it does not include are kept.<div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="loadConfirm">Replace</button><button type="button" class="btn sm" data-act="loadCancel">Cancel</button></div></div>`:''}
  ${S.sample?`<div class="flag warn"><b>This is a sample plan</b> with made-up contacts, so you can see what a finished plan looks like. <div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="clearSample">Clear sample and start my own</button></div></div>`:''}
  <div class="grid2">
-  <label class="fld">${t.whoL}<input type="text" id="who" data-bind="who" placeholder="${esc(t.whoP)}" value="${esc(S.who)}"></label>
+  <label class="fld">${t.whoL}<input type="text" id="who" maxlength="120" data-bind="who" placeholder="${esc(t.whoP)}" value="${esc(S.who)}"></label>
   <label class="fld">${t.baseL}<input type="text" id="base" data-bind="base" placeholder="${esc(t.baseP)}" value="${esc(S.base)}"></label>
   ${t.owner?`<label class="fld">Prepared by<input type="text" id="by" data-bind="by" placeholder="Name and role" value="${esc(S.by)}"></label>`:''}
  </div></section>`}
@@ -419,12 +419,12 @@ function renderFns(){const t=T();
  $('fns').innerHTML=`<section class="card"><h2><span class="n">1</span>What people need to reach you for</h2><p class="muted">Each reason gets its own contact ladder: the ordered ways people can reach you for that purpose. ${t.fnIntro}</p>
  <div class="fnlist">${S.fns.map((f,i)=>`<div class="fnrow ${t.fnx?'x2':''} ${f.on?'':'off'}">
   <input type="checkbox" id="fn-${i}" data-act="fnToggle" data-idx="${i}" ${f.on?'checked':''} aria-label="Include ${esc(f.name)}">
-  <input type="text" id="fname-${i}" data-bind="fns.${i}.name" data-rer="1" value="${esc(f.name)}" aria-label="Function name">
+  <input type="text" id="fname-${i}" maxlength="120" data-bind="fns.${i}.name" data-rer="1" value="${esc(f.name)}" aria-label="Function name">
   <select id="ftype-${i}" data-chg="fntype" data-idx="${i}" aria-label="Function type">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}" ${(f.type||'any')===k?'selected':''}>${v}</option>`).join('')}</select>
   ${t.fnx?`<select id="fpri-${i}" data-chg="fnpri" data-idx="${i}" aria-label="Priority tier (1 is highest)">${[1,2,3].map(n=>`<option value="${n}" ${+f.pri===n?'selected':''}>Tier ${n}</option>`).join('')}</select>
   <input type="text" id="frto-${i}" data-bind="fns.${i}.rto" data-rer="1" value="${esc(f.rto||'')}" placeholder="RTO, e.g. 1 hour" aria-label="Recovery time objective">`:''}
   ${f.custom?`<button type="button" class="btn sm" data-act="fnDel" data-idx="${i}" aria-label="Remove ${esc(f.name)}">Remove</button>`:'<span></span>'}</div>`).join('')}</div>
- <div class="fnadd"><input type="text" id="newfn" placeholder="Add a function" aria-label="New function name"><select id="newtype" aria-label="New function type">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="btn sm" data-act="addFn">Add</button></div>
+ <div class="fnadd"><input type="text" id="newfn" maxlength="120" placeholder="Add a function" aria-label="New function name"><select id="newtype" aria-label="New function type">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="btn sm" data-act="addFn">Add</button></div>
  </section>`}
 function renderKit(){const groups=[...new Set(allAssets().map(a=>a.g))];const types=[...new Set(activeFns().map(f=>f.type||'any'))];
  $('kit').innerHTML=`<section class="card"><h2><span class="n">2</span>Your kit</h2>
@@ -460,7 +460,7 @@ function renderPlan(){const t=T();
    <div class="fields">
     <label class="fld">Asset<select id="a-${esc(f)}-${r.i}" data-chg="swap" data-i="${r.i}"><option value="">${r.A?'(Empty this rung)':'Choose from your kit'}</option>${pool.map(a=>`<option value="${esc(a.id)}" ${r.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
     <label class="fld">Mode<input type="text" id="m-${esc(f)}-${r.i}" data-bind="mode.${esc(f)}.${esc(r.id)}" value="${esc(r.mode)}" placeholder="Voice, SMS, email…" ${r.A?'':'disabled'}></label>
-    <label class="fld">How others reach you<input type="text" id="c-${esc(f)}-${r.i}" data-bind="contact.${esc(f)}.${esc(r.id)}" value="${esc(r.contact)}" placeholder="Number, frequency, talkgroup, call sign" ${r.A?'':'disabled'}></label>
+    <label class="fld">How others reach you<input type="text" id="c-${esc(f)}-${r.i}" maxlength="200" data-bind="contact.${esc(f)}.${esc(r.id)}" value="${esc(r.contact)}" placeholder="Number, frequency, talkgroup, call sign" ${r.A?'':'disabled'}></label>
     ${t.owner?`<label class="fld">Answered by (who monitors it)<input type="text" id="o-${esc(f)}-${r.i}" data-bind="owner.${esc(f)}.${esc(r.id)}" value="${esc(r.owner)}" placeholder="Name or role" ${r.A?'':'disabled'}></label>`:''}
    </div>
    ${r.A?monBlock(f,r):''}
@@ -470,7 +470,7 @@ function renderPlan(){const t=T();
    ${why?`<details class="why" open><summary>Why this rung</summary><ul>${why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
   </div></div>
   ${r.i<3?`<div class="trig"><span class="arrow"><span class="lvl sm ${r.l.c}">${r.l.k}</span>→<span class="lvl sm ${LEVELS[r.i+1].c}">${LEVELS[r.i+1].k}</span> Callers try ${LEVELS[r.i+1].name} if…</span>
-   <input type="text" id="tr-${esc(f)}-${r.i}" data-bind="trig.${esc(f)}.${r.i}" value="${esc(r.trig)}" aria-label="Trigger from ${r.l.name}">
+   <input type="text" id="tr-${esc(f)}-${r.i}" maxlength="300" data-bind="trig.${esc(f)}.${r.i}" value="${esc(r.trig)}" aria-label="Trigger from ${r.l.name}">
    ${r.A?`<label class="fld mw240">Test ${esc(r.A.name)}<select id="t-${esc(f)}-${r.i}" data-chg="cad" data-id="${esc(r.id)}" data-i="${r.i}">${Object.keys(CAD).map(k=>`<option value="${k}" ${r.cad===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></label>`:''}</div>`:''}`}).join('')}</div>
  ${gap?`<div class="flag bad">${gapText(gap)}</div>`:'<div class="flag good">This ladder holds in every drill.</div>'}
  </section>${altsHTML()}`}
@@ -479,7 +479,7 @@ const altLine=x=>`${asset(x.id).name}${x.contact?` (${x.contact})`:''}${x.note?`
 function altsHTML(){S.alts=S.alts||[];const used=new Set(S.alts.map(x=>x.id));const pool=invList().filter(a=>!used.has(a.id));
  return `<section class="card"><h3>Backup methods <span class="chip">${altList().length}</span></h3>
  <p class="muted">Extra ways to reach you that are not on a P/A/C/E ladder: a second or third carrier, a spare radio, another email. They stay out of the ladders and drills, and appear as one short list in the shared plan.</p>
- ${S.alts.map((x,i)=>asset(x.id)&&S.inv[x.id]?`<div class="altrow"><b>${esc(asset(x.id).name)}</b><label class="fld">How others reach you<input type="text" id="ac-${i}" data-bind="alts.${i}.contact" value="${esc(x.contact||'')}" placeholder="Number, address, call sign"></label><label class="fld">Note<input type="text" id="an-${i}" data-bind="alts.${i}.note" value="${esc(x.note||'')}" placeholder="e.g. Verizon, covers the coast"></label><button type="button" class="btn sm" data-act="altDel" data-idx="${i}" aria-label="Remove ${esc(asset(x.id).name)}">Remove</button></div>`:'').join('')}
+ ${S.alts.map((x,i)=>asset(x.id)&&S.inv[x.id]?`<div class="altrow"><b>${esc(asset(x.id).name)}</b><label class="fld">How others reach you<input type="text" id="ac-${i}" maxlength="200" data-bind="alts.${i}.contact" value="${esc(x.contact||'')}" placeholder="Number, address, call sign"></label><label class="fld">Note<input type="text" id="an-${i}" data-bind="alts.${i}.note" value="${esc(x.note||'')}" placeholder="e.g. Verizon, covers the coast"></label><button type="button" class="btn sm" data-act="altDel" data-idx="${i}" aria-label="Remove ${esc(asset(x.id).name)}">Remove</button></div>`:'').join('')}
  ${pool.length?`<div class="row g8"><label class="fld fx220">Add from your kit<select id="altpick"><option value="">Choose a method</option>${pool.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="altAdd">Add</button></div>`:'<p class="muted">Every kit item is already listed.</p>'}</section>`}
 function monBlock(f,r){const m=r.mon;
  return `<div class="mon ${m.confirmed?'':'sugg'}"><div class="monhd"><span class="eyebrow">When you are listening</span>${m.confirmed?'':`<span class="chip">Suggested</span><button type="button" class="btn sm" data-act="monOk" data-f="${esc(f)}" data-id="${esc(r.id)}">Accept</button>`}</div>
@@ -560,37 +560,61 @@ function planText(){const Fs=activeFns();let t=`${S.sample?'SAMPLE PLAN: made-up
  t+='\nWHEN WE START LISTENING\n';listenRows().forEach(r=>{t+=`${r[0]}:\n`;r[1].forEach(x=>{t+=`  - ${itemLine(x)}\n`})});
  t+=`\nReadiness: ${gates().map(g=>`${g.k} ${g.ok?'PASS':'OPEN'}`).join(' | ')}\n`;return t}
 /* Self-hosted copies (see vendor/README.md): jsPDF 4.2.1 and jspdf-autotable 5.0.9. Loaded on first PDF export only. */
-const PDF_LIBS=['vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js'];
+const PDF_LIBS=['vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js','vendor/pdf-font.js'];
 /* A script that neither loads nor fails within 15 s counts as failed, so the export button never stays stuck. */
 const loadScript=(src,ms=15000)=>new Promise((ok,no)=>{const s=document.createElement('script');const t=setTimeout(()=>{s.onload=s.onerror=null;no(new Error('Timed out loading '+src))},ms);
  s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=e=>{clearTimeout(t);no(e)};document.head.appendChild(s)});
 const PDF_FAIL='Couldn\'t load the PDF engine. Check your connection and click again to retry.';
 const needPlan=()=>{if(invList().length&&activeFns().length)return true;toast('Pick your kit and turn on at least one function first, then download the plan.');return false};
-async function loadPdfLibs(){if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(PDF_LIBS[0]);if(!window.jspdf.jsPDF.API.autoTable)await loadScript(PDF_LIBS[1])}
-const pdfSafe=s=>String(s??'').replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[←-⇿✓✕]/g,'').replace(/[^\x00-\xFF]/g,'?');
+async function loadPdfLibs(){if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(PDF_LIBS[0]);if(!window.jspdf.jsPDF.API.autoTable)await loadScript(PDF_LIBS[1]);
+ /* The embedded font is optional: without it PDFs fall back to Helvetica (Latin-1 only). */
+ if(!window.PACE_PDF_FONT)try{await loadScript(PDF_LIBS[2])}catch(e){console.warn('PDF font not loaded',e)}}
+/* PDF text (B4). PF is the font family the current PDF uses: the embedded Noto Sans subset (vendor/pdf-font.js), or
+   Helvetica if it did not load. pdfSafe() normalizes text (NFKC, dash and space variants to ASCII, invisible characters
+   removed) and prints anything the font cannot show as "?", remembering it in PDF_MISS so the export can say so. */
+let PF='helvetica',PF_OK=cp=>cp<=0xFF;const PDF_MISS=new Set();
+function pdfFont(doc){const F=window.PACE_PDF_FONT;if(!F||!doc.addFileToVFS){PF='helvetica';PF_OK=cp=>cp<=0xFF;return PF}
+ if(!doc.__paceFont){doc.addFileToVFS('NotoSans-Regular.ttf',F.regular);doc.addFileToVFS('NotoSans-Bold.ttf',F.bold);
+  for(const st of ['normal','italic'])doc.addFont('NotoSans-Regular.ttf',F.family,st);for(const st of ['bold','bolditalic'])doc.addFont('NotoSans-Bold.ttf',F.family,st);doc.__paceFont=1}
+ if(!F._set){F._set=new Set();for(const [a,b] of F.ranges)for(let c=a;c<=b;c++)F._set.add(c)}
+ PF=F.family;PF_OK=cp=>F._set.has(cp);return PF}
+const pdfSafe=s=>{s=String(s??'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/[\u00A0\u2000-\u200A\u202F\u205F]/g,' ').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[←-⇿✓✕]/g,'');
+ if(PF==='helvetica')s=s.replace(/[‘’]/g,"'").replace(/[“”]/g,'"');
+ let out='';for(const ch of s){const cp=ch.codePointAt(0);if(ch==='\n'||(cp>=0x20&&PF_OK(cp)))out+=ch;else if(cp<0x20)out+=' ';else{PDF_MISS.add(ch);out+='?'}}return out};
+/* Page titles (B10): one line, shrunk to fit down to 16 pt; a longer title takes two lines (down to 12 pt, then
+   cut with "..."), centred on the same baseline, so it never runs into the line below it. */
+function pdfTitle(doc,s,x,y,w,big){let fs=big;doc.setFontSize(fs);while(fs>16&&doc.getTextWidth(s)>w){fs--;doc.setFontSize(fs)}
+ if(doc.getTextWidth(s)<=w)return doc.text(s,x,y);
+ let lines=doc.splitTextToSize(s,w);while(lines.length>2&&fs>12){fs--;doc.setFontSize(fs);lines=doc.splitTextToSize(s,w)}
+ if(lines.length>2){lines=lines.slice(0,2);while(lines[1].length&&doc.getTextWidth(lines[1]+'...')>w)lines[1]=lines[1].slice(0,-1);lines[1]=lines[1].trimEnd()+'...'}
+ const lh=fs*1.12;doc.text(lines,x,y-lh/2)}
+/* Section headings: the title wraps in the space the right-hand subtitle leaves; y moves past every line. */
+function pdfHeading(doc,ti,sub,x,y,right,size,muted,upper){doc.setFont(PF,'normal');doc.setFontSize(8.5);const sw=sub?doc.getTextWidth(sub)+12:0;
+ doc.setFont(PF,'bold');doc.setFontSize(size);const lines=doc.splitTextToSize(upper?ti.toUpperCase():ti,right-x-sw),lh=size*1.2;doc.text(lines,x,y);
+ if(sub){doc.setFont(PF,'normal');doc.setFontSize(8.5);doc.setTextColor(...muted);doc.text(sub,right,y,{align:'right'})}
+ return{yy:y+(lines.length-1)*lh}}
+const pdfMissNote=()=>PDF_MISS.size?` Some characters can't be printed and show as "?": ${[...PDF_MISS].slice(0,8).join(' ')}${PDF_MISS.size>8?' …':''}`:'';
 function buildPDF(){
- const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});pdfFont(doc);
  const W=612,H=792,M=40,CW=W-2*M;const t=T();
  const C={ink:[18,33,42],muted:[85,102,110],line:[200,210,212],accent:[14,106,130],white:[255,255,255],good:[47,125,58],goodBg:[229,243,230],bad:[180,46,46],badBg:[252,232,230],warn:[168,101,0],lv:[[60,140,62],[217,180,0],[224,122,31],[199,59,59]]};
  const Fs=activeFns(),G=gates(),ready=G.every(g=>g.ok),sm=summary();
  const who=pdfSafe(S.who||t.label),today=localDate();
- const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+10,bottom:56},styles:{font:'helvetica',fontSize:8.5,cellPadding:5,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5},alternateRowStyles:{fillColor:[250,251,251]}};
+ const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+10,bottom:56},styles:{font:PF,fontSize:8.5,cellPadding:5,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5},alternateRowStyles:{fillColor:[250,251,251]}};
  let y;const ensure=n=>{if(y+n>H-70){doc.addPage();y=M+10}};
- const section=(ti,sub)=>{ensure(60);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...C.ink);doc.text(pdfSafe(ti).toUpperCase(),M,y);
-  if(sub){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...C.muted);doc.text(pdfSafe(sub),W-M,y,{align:'right'})}
-  doc.setDrawColor(...C.accent);doc.setLineWidth(1.5);doc.line(M,y+5,M+36,y+5);doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M+36,y+5,W-M,y+5);y+=16};
+ const section=(ti,sub)=>{ensure(60);doc.setTextColor(...C.ink);const h=pdfHeading(doc,pdfSafe(ti),sub?pdfSafe(sub):'',M,y,W-M,12,C.muted,true);y=h.yy;doc.setDrawColor(...C.accent);doc.setLineWidth(1.5);doc.line(M,y+5,M+36,y+5);doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M+36,y+5,W-M,y+5);y+=16};
  const after=g=>{y=doc.lastAutoTable.finalY+(g||22)};
  doc.setFillColor(...C.ink);doc.rect(0,0,W,104,'F');
  [10,16,22,28].forEach((h,i)=>{doc.setFillColor(...C.lv[3-i]);doc.rect(M+i*8,62-h,6,h,'F')});
- doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(125,200,220);doc.text(t.doc,M+40,40);
- doc.setFontSize(22);doc.setTextColor(...C.white);doc.text(who,M+40,62,{maxWidth:330});
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(190,205,210);
+ doc.setFont(PF,'bold');doc.setFontSize(8);doc.setTextColor(125,200,220);doc.text(t.doc,M+40,40);
+ doc.setTextColor(...C.white);pdfTitle(doc,who,M+40,62,320,22);
+ doc.setFont(PF,'normal');doc.setFontSize(9);doc.setTextColor(190,205,210);
  doc.text(`${pdfSafe(S.base||t.baseL+' not set')}   |   Generated ${today}`,M,88,{maxWidth:CW});
- const pill=S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT - NOT READY';doc.setFont('helvetica','bold');doc.setFontSize(8.5);
+ const pill=S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT - NOT READY';doc.setFont(PF,'bold');doc.setFontSize(8.5);
  const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...(ready&&!S.sample?C.good:C.warn));doc.roundedRect(W-M-pw,36,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,50.5,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(190,205,210);doc.text(`${G.filter(g=>g.ok).length} of ${G.length} gates passed  |  ${sm.held} of ${SCEN.length} drills held`,W-M,72,{align:'right'});
+ doc.setFont(PF,'normal');doc.setFontSize(8);doc.setTextColor(190,205,210);doc.text(`${G.filter(g=>g.ok).length} of ${G.length} gates passed  |  ${sm.held} of ${SCEN.length} drills held`,W-M,72,{align:'right'});
  y=132;
- const lw=CW/4;LEVELS.forEach((l,i)=>{const x=M+i*lw;doc.setFillColor(...C.lv[i]);doc.roundedRect(x,y-12,18,18,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(l.k,x+9,y+1,{align:'center'});doc.text(l.name.toUpperCase(),x+24,y-2);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(l.blurb,x+24,y+8,{maxWidth:lw-28})});
+ const lw=CW/4;LEVELS.forEach((l,i)=>{const x=M+i*lw;doc.setFillColor(...C.lv[i]);doc.roundedRect(x,y-12,18,18,3,3,'F');doc.setFont(PF,'bold');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(l.k,x+9,y+1,{align:'center'});doc.text(l.name.toUpperCase(),x+24,y-2);doc.setFont(PF,'normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(l.blurb,x+24,y+8,{maxWidth:lw-28})});
  y+=34;
  section('PACE matrix',`${Fs.length} essential function${Fs.length===1?'':'s'}`);
  doc.autoTable({...base,startY:y,head:[['Function',...LEVELS.map(l=>l.k+'  '+l.name)]],
@@ -607,29 +631,29 @@ function buildPDF(){
  doc.autoTable({...base,startY:y,head:[['Scenario',...Fs.map(f=>pdfSafe(f.name))]],body:SCEN.map((s,si)=>[pdfSafe(s.name),...mtx[si].map(d=>d.ok?LEVELS[d.lvl].k+'  '+LEVELS[d.lvl].name:'LOST')]),columnStyles:{0:{cellWidth:Fs.length>5?120:170}},styles:{...base.styles,fontSize:Fs.length>5?7:8.5},
   didParseCell:d=>{if(d.section==='head'&&d.column.index>0)d.cell.styles.halign='center';if(d.section!=='body')return;
    if(d.column.index>0){const r=mtx[d.row.index][d.column.index-1];d.cell.styles.halign='center';d.cell.styles.fontStyle='bold';if(r.ok){d.cell.styles.fillColor=C.lv[r.lvl];d.cell.styles.textColor=C.ink}else{d.cell.styles.fillColor=C.badBg;d.cell.styles.textColor=C.bad}}}});
- y=doc.lastAutoTable.finalY+8;doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
+ y=doc.lastAutoTable.finalY+8;doc.setFont(PF,'italic');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
  doc.text('Each cell shows the highest rung still working when that scenario hits. Scenario rules are planning assumptions, not engineering analysis. Drills assume the plan has been activated, except the overnight and different-gear drills.',M,y+6,{maxWidth:CW});
  Fs.forEach(f=>{const v=view(f.id);doc.addPage();y=M+10;section('Function: '+f.name,fnSub(f));
   const own=t.owner;
   doc.autoTable({...base,startY:y,head:[['','Asset and path','Mode',own?'Channel / ID':'Contact / ID',...(own?['Owner']:[]),'P A C E','Step down when']],
    body:v.rows.map(r=>[r.l.k,r.A?pdfSafe(r.A.name)+'\n'+r.A.path.map(p=>PATHS[p]).join(' + '):'(empty rung)',pdfSafe(r.mode)+(r.mon?'\n'+pdfSafe(monShort(r.mon)):''),pdfSafe(r.contact),...(own?[pdfSafe(r.owner)]:[]),r.A?r.r.join(' '):'',r.i<3?pdfSafe(r.trig):'Last resort']),
-   columnStyles:own?{0:{cellWidth:24,halign:'center',fontSize:13,fontStyle:'bold'},1:{cellWidth:122},2:{cellWidth:58},3:{cellWidth:72},4:{cellWidth:56},5:{cellWidth:50,halign:'center',font:'courier',fontSize:9}}:{0:{cellWidth:26,halign:'center',fontSize:13,fontStyle:'bold'},1:{cellWidth:136},2:{cellWidth:68},3:{cellWidth:92},4:{cellWidth:60,halign:'center',font:'courier',fontSize:9}},
+   columnStyles:own?{0:{cellWidth:24,halign:'center',fontSize:13,fontStyle:'bold'},1:{cellWidth:108},2:{cellWidth:112},3:{cellWidth:84},4:{cellWidth:62},5:{cellWidth:52,halign:'center',font:'courier',fontSize:9}}:{0:{cellWidth:26,halign:'center',fontSize:13,fontStyle:'bold'},1:{cellWidth:124},2:{cellWidth:124},3:{cellWidth:100},4:{cellWidth:52,halign:'center',font:'courier',fontSize:9}},
    didParseCell:d=>{if(d.section==='body'){const r=v.rows[d.row.index];if(d.column.index===0)d.cell.styles.fillColor=C.lv[d.row.index];if(d.column.index===1&&!r.A)d.cell.styles.textColor=C.bad;if(d.column.index===3&&r.A&&!r.contact.trim())d.cell.styles.textColor=C.bad;if(own&&d.column.index===4&&r.A&&!r.owner.trim())d.cell.styles.textColor=C.bad}}});
-  after(12);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
+  after(12);doc.setFont(PF,'normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
   doc.text('PACE Check: Power, Availability, Compatibility, Ease of use, each rated 1 (weak) to 3 (strong).',M,y);y+=14;
-  if(t.ro){const ok=f.ro&&f.ro.trim();doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...(ok?C.ink:C.bad));doc.text('Reach-out point outside the impact area: '+pdfSafe(ok?f.ro:'(not set)'),M,y,{maxWidth:CW});y+=16}
+  if(t.ro){const ok=f.ro&&f.ro.trim();doc.setFont(PF,'bold');doc.setFontSize(8.5);doc.setTextColor(...(ok?C.ink:C.bad));doc.text('Reach-out point outside the impact area: '+pdfSafe(ok?f.ro:'(not set)'),M,y,{maxWidth:CW});y+=16}
   const notes=[];
   if(v.cl.length)v.cl.forEach(c=>notes.push({t:`${LEVELS[c.i].name} and ${LEVELS[c.j].name} share ${c.sh.join(', ')}. One failure takes out both rungs.`,bad:1}));
   else if(filled(v.ids)===4)notes.push({t:'Four distinct paths. No rung depends on another rung\'s path.',bad:0});
   v.rows.forEach(r=>{if(!r.A)return;if(r.r[3]<2)notes.push({t:`${r.l.name}: Ease rated 1. Train on it before relying on it under stress.`,bad:1});if(r.r[1]<2)notes.push({t:`${r.l.name}: Availability rated 1. Confirm the far end is monitored and test it.`,bad:1})});
   SCEN.forEach(s=>{const d=drillRungs(v.L,s);if(!d.ok)notes.push({t:`Lost in "${s.name}": `+d.fails.map(x=>`${LEVELS[x.i].k} ${x.why}`).join('; '),bad:1})});
-  if(notes.length){ensure(30);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text('Findings',M,y+4);y+=12;
+  if(notes.length){ensure(30);doc.setFont(PF,'bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text('Findings',M,y+4);y+=12;
    notes.forEach(n=>{const lines=doc.splitTextToSize(pdfSafe(n.t),CW-22);const h=lines.length*10+8;ensure(h+4);doc.setFillColor(...(n.bad?C.badBg:C.goodBg));doc.roundedRect(M,y,CW,h,3,3,'F');doc.setFillColor(...(n.bad?C.bad:C.good));doc.rect(M,y,3,h,'F');
-    doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...(n.bad?C.bad:C.good));doc.text(lines,M+12,y+11);y+=h+4})}
-  y+=6;ensure(40);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text('Why this ladder',M,y+4);y+=14;
+    doc.setFont(PF,'normal');doc.setFontSize(8.5);doc.setTextColor(...(n.bad?C.bad:C.good));doc.text(lines,M+12,y+11);y+=h+4})}
+  y+=6;ensure(40);doc.setFont(PF,'bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text('Why this ladder',M,y+4);y+=14;
   v.rows.forEach(r=>{if(!r.A)return;const body=rationale(v.ids,r.i,f.id).map(x=>doc.splitTextToSize(pdfSafe(x),CW-34));const h=body.reduce((s,l)=>s+l.length*10,0)+28;ensure(h+6);
    doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.roundedRect(M,y,CW,h,3,3,'S');doc.setFillColor(...C.lv[r.i]);doc.roundedRect(M+6,y+6,16,16,2,2,'F');
-   doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(r.l.k,M+14,y+17,{align:'center'});doc.text(pdfSafe(r.A.name),M+28,y+17);let yy=y+30;doc.setFont('helvetica','normal');doc.setFontSize(8);
+   doc.setFont(PF,'bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(r.l.k,M+14,y+17,{align:'center'});doc.text(pdfSafe(r.A.name),M+28,y+17);let yy=y+30;doc.setFont(PF,'normal');doc.setFontSize(8);
    body.forEach((lines,k)=>{doc.setTextColor(...(k===0?C.ink:C.muted));doc.text(lines,M+28,yy);yy+=lines.length*10});y+=h+6})});
  const tests=schedule();doc.addPage();y=M+10;section('Test schedule','First tests dated from '+today);
  doc.autoTable({...base,startY:y,head:[['Due','Rung','Function','Test','Cadence','Done']],body:tests.map(x=>[localDate(x.d),x.r.l.k,pdfSafe(x.f.name),`${pdfSafe(x.r.A.name)} on ${pdfSafe(x.r.contact||'(contact)')}${t.owner?' by '+pdfSafe(x.r.owner||'(owner)'):''}. Confirm two-way.`,x.r.cad,'']),
@@ -637,42 +661,41 @@ function buildPDF(){
   didParseCell:d=>{if(d.section==='body'&&d.column.index===1)d.cell.styles.fillColor=C.lv[tests[d.row.index].r.i]}});
  after(30);ensure(130);section('Review and sign-off');
  (t.owner?[['Prepared by',pdfSafe(S.by)],['Approved by',''],['Far-end contacts confirmed',''],['Next full review','']]:[['Plan owner',who],['Reviewed by',''],['Far-end contact confirmed',''],['Next full review','']]).forEach((r,i)=>{const x=M+(i%2)*(CW/2),yy=y+Math.floor(i/2)*44+20;doc.setDrawColor(...C.ink);doc.setLineWidth(.6);doc.line(x,yy,x+CW/2-24,yy);
-  if(r[1]){doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(r[1],x+2,yy-5)}doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(r[0].toUpperCase()+'   /   DATE',x,yy+10)});
+  if(r[1]){doc.setFont(PF,'normal');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(r[1],x+2,yy-5)}doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(r[0].toUpperCase()+'   /   DATE',x,yy+10)});
  const n=doc.getNumberOfPages();
  for(let p=1;p<=n;p++){doc.setPage(p);
-  if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(p>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(t.doc+'  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
-  doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
+  if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont(PF,'bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
+  if(p>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(t.doc+'  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
+  doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont(PF,'normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Built with PACE Snap. Framework: NCSWIC, "Leveraging the PACE Plan into the Emergency Communications Ecosystem" (2023).',M,H-28);doc.text(`Page ${p} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`${t.label} PACE Plan - ${who}`,subject:'PACE communications plan',creator:'PACE Snap'});return doc}
 function buildSharedPDF(into){
- const {jsPDF}=window.jspdf;const doc=into||new jsPDF({unit:'pt',format:'letter'});if(into)doc.addPage();const p0=doc.getNumberOfPages();
+ const {jsPDF}=window.jspdf;const doc=into||new jsPDF({unit:'pt',format:'letter'});pdfFont(doc);if(into)doc.addPage();const p0=doc.getNumberOfPages();
  const W=612,H=792,M=40,CW=W-2*M;const t=T();
  const C={ink:[18,33,42],muted:[85,102,110],line:[200,210,212],accent:[14,106,130],white:[255,255,255],good:[47,125,58],bad:[180,46,46],warn:[168,101,0],panel:[243,246,246],lv:[[60,140,62],[217,180,0],[224,122,31],[199,59,59]]};
  const Fs=activeFns(),G=gates(),ready=G.every(g=>g.ok);
  const who=pdfSafe(S.who||t.label),today=localDate();
- const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+10,bottom:56},styles:{font:'helvetica',fontSize:8.5,cellPadding:5,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5},alternateRowStyles:{fillColor:[250,251,251]}};
+ const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+10,bottom:56},styles:{font:PF,fontSize:8.5,cellPadding:5,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5},alternateRowStyles:{fillColor:[250,251,251]}};
  let y;const ensure=n=>{if(y+n>H-70){doc.addPage();y=M+10}};
- const heading=(ti,sub)=>{ensure(70);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(...C.ink);doc.text(pdfSafe(ti),M,y,{maxWidth:CW-130});
-  if(sub){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...C.muted);doc.text(pdfSafe(sub),W-M,y,{align:'right'})}
+ const heading=(ti,sub)=>{ensure(70);doc.setTextColor(...C.ink);const h=pdfHeading(doc,pdfSafe(ti),sub?pdfSafe(sub):'',M,y,W-M,11.5,C.muted,false);y=h.yy;
   doc.setDrawColor(...C.accent);doc.setLineWidth(1.5);doc.line(M,y+5,M+30,y+5);doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M+30,y+5,W-M,y+5);y+=15};
  doc.setFillColor(...C.ink);doc.rect(0,0,W,116,'F');
  [10,16,22,28].forEach((h,i)=>{doc.setFillColor(...C.lv[3-i]);doc.rect(M+i*8,64-h,6,h,'F')});
- doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(125,200,220);doc.text('HOW TO REACH   |   '+t.label.toUpperCase()+' PACE PLAN',M+40,38);
- let fs=24;doc.setFontSize(fs);while(fs>11&&doc.getTextWidth(who)>335){fs-=1;doc.setFontSize(fs)}doc.setTextColor(...C.white);doc.text(who,M+40,64,{maxWidth:340});
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(190,205,210);
+ doc.setFont(PF,'bold');doc.setFontSize(8);doc.setTextColor(125,200,220);doc.text('HOW TO REACH   |   '+t.label.toUpperCase()+' PACE PLAN',M+40,38);
+ doc.setTextColor(...C.white);pdfTitle(doc,who,M+40,64,330,24);
+ doc.setFont(PF,'normal');doc.setFontSize(9);doc.setTextColor(190,205,210);
  doc.text([S.base?pdfSafe(S.base):null,'Updated '+today,t.owner&&S.by?'Prepared by '+pdfSafe(S.by):null].filter(Boolean).join('   |   '),M,92,{maxWidth:CW});
- const pill=S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT - NOT YET TESTED';doc.setFont('helvetica','bold');doc.setFontSize(8.5);
+ const pill=S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT - NOT YET TESTED';doc.setFont(PF,'bold');doc.setFontSize(8.5);
  const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...(ready&&!S.sample?C.good:C.warn));doc.roundedRect(W-M-pw,34,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,48.5,{align:'center'});
  y=140;
  const intro="Try the contact methods in order, from P to E. If there is no answer, move to the next one. Methods marked \"When\" are only monitored after the event listed, or once the methods above them are not working. When you reach us, say who you are, where you are, and how to call you back.";
  const il=doc.splitTextToSize(intro,CW-24);doc.setFillColor(...C.panel);doc.roundedRect(M,y-12,CW,il.length*11+16,4,4,'F');doc.setFillColor(...C.accent);doc.rect(M,y-12,3,il.length*11+16,'F');
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(il,M+14,y+1);y+=il.length*11+30;
- const lw=CW/4;LEVELS.forEach((l,i)=>{const x=M+i*lw;doc.setFillColor(...C.lv[i]);doc.roundedRect(x,y-12,18,18,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(l.k,x+9,y+1,{align:'center'});doc.text(l.name.toUpperCase(),x+24,y-2);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(l.blurb,x+24,y+8,{maxWidth:lw-28})});
+ doc.setFont(PF,'normal');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(il,M+14,y+1);y+=il.length*11+30;
+ const lw=CW/4;LEVELS.forEach((l,i)=>{const x=M+i*lw;doc.setFillColor(...C.lv[i]);doc.roundedRect(x,y-12,18,18,3,3,'F');doc.setFont(PF,'bold');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(l.k,x+9,y+1,{align:'center'});doc.text(l.name.toUpperCase(),x+24,y-2);doc.setFont(PF,'normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(l.blurb,x+24,y+8,{maxWidth:lw-28})});
  y+=36;
  const stale=(r)=>ISO.test(r.tested)&&(Date.now()-Date.parse(r.tested))/864e5>2*CAD[r.cad];
  Fs.forEach(f=>{const v=view(f.id);ensure(175);heading(f.name,fnSub(f));
-  if(t.ro){doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...(f.ro&&f.ro.trim()?C.ink:C.bad));doc.text('Reach-out point outside the impact area: '+pdfSafe(f.ro&&f.ro.trim()?f.ro:'(not set)'),M,y,{maxWidth:CW});y+=13}
+  if(t.ro){doc.setFont(PF,'bold');doc.setFontSize(8.5);doc.setTextColor(...(f.ro&&f.ro.trim()?C.ink:C.bad));doc.text('Reach-out point outside the impact area: '+pdfSafe(f.ro&&f.ro.trim()?f.ro:'(not set)'),M,y,{maxWidth:CW});y+=13}
   doc.autoTable({...base,startY:y,head:[['','Contact','Method','Monitored','If no answer']],
    body:v.rows.map(r=>[r.l.k,pdfSafe(r.contact||'(not set)'),r.A?pdfSafe(r.A.name)+(r.mode?'\n'+pdfSafe(r.mode):''):'(empty)',r.A?pdfSafe(monShort(r.mon))+(t.owner&&r.owner?'\nAnswered by '+pdfSafe(r.owner):'')+(r.tested?'\nTested '+pdfSafe(r.tested)+(stale(r)?' (overdue)':''):''):'',r.i<3?'Try '+LEVELS[r.i+1].name+' if: '+pdfSafe(r.trig):'Last resort']),
    columnStyles:{0:{cellWidth:24,halign:'center',fontSize:13,fontStyle:'bold'},1:{cellWidth:128,fontStyle:'bold',fontSize:9.5},2:{cellWidth:116},3:{cellWidth:136}},
@@ -684,23 +707,23 @@ function buildSharedPDF(into){
  const lr=listenRows();
  doc.autoTable({...base,startY:y,head:[['When','We are monitoring']],body:lr.map(r=>[pdfSafe(r[0]),r[1].map(x=>pdfSafe(itemLine(x))).join('\n')]),columnStyles:{0:{cellWidth:150,fontStyle:'bold'}},
   didParseCell:d=>{if(d.section==='body'&&d.column.index===0&&d.row.index===0){d.cell.styles.textColor=C.good}}});
- y=doc.lastAutoTable.finalY+14;doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
+ y=doc.lastAutoTable.finalY+14;doc.setFont(PF,'italic');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
  doc.text('Triggered methods are switched on by the conditions listed. Once a condition is met, assume they are being monitored within the stated start-up time.',M,y,{maxWidth:CW});
  const n=doc.getNumberOfPages();
  for(let p=p0;p<=n;p++){doc.setPage(p);
-  if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(p>p0){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('HOW TO REACH  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
-  doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
+  if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont(PF,'bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
+  if(p>p0){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('HOW TO REACH  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
+  doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont(PF,'normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Keep a printed copy where you can find it without power or network. Built with PACE Snap. Framework: NCSWIC PACE guidance (2023).',M,H-28);doc.text(`Page ${p-p0+1} of ${n-p0+1}`,W-M,H-28,{align:'right'})}
  if(!into)doc.setProperties({title:`How to reach ${who}`,subject:'PACE contact plan',creator:'PACE Snap'});return doc}
-async function exportPDF(btn,kind){if(!needPlan())return;const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
+async function exportPDF(btn,kind){if(!needPlan())return;PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
  try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
  try{const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=slug(S.who||T().label);
-  doc.save(`${kind==='full'?'PACE-Planning-Report-'+slug(T().label):'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded')}
+  doc.save(`${kind==='full'?'PACE-Planning-Report-'+slug(T().label):'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded.'+pdfMissNote())}
  catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
-async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
+async function exportAll(btn){PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
  try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
  save();const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;let doc=null,n=0;
  try{for(const k of Object.keys(TIERS)){let p=null;if(k===oT)p=oS;else{try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)p=cleanPlan(k,JSON.parse(r))}catch(e){}}
@@ -708,7 +731,7 @@ async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disab
    if(!invList().length||!activeFns().length)continue;doc=frame(()=>buildSharedPDF(doc));n++}}
  catch(e){console.error(e);toast('PDF export failed: '+e.message);doc=null}
  finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK;render()}
- if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${localDate()}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF`)}
+ if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${localDate()}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF.`+pdfMissNote())}
  else if(!n)toast('No plans to export yet. Build at least one first.');
  }
 /* ================= private-sector partners =================
@@ -786,17 +809,17 @@ function buildPPCSV(){const rows=[PP_COLS];ppList().forEach(p=>{const base=[PP_S
  p.rungs.forEach(r=>rows.push([...base,'(all locations)',p.area||'',r.rung,r.method,r.contact,r.mon,r.by,p.auth||'',p.verify||'',p.caps.join(' | '),r.next||'']));
  p.locs.forEach(l=>rows.push([...base,l.name,l.addr,'Site','On-site desk',l.contact,'','','','','',l.notes]))});
  return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
-function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const t=T(),L=ppList();
+function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});pdfFont(doc);const t=T(),L=ppList();
  const W=612,H=792,M=40,CW=W-2*M;const C={ink:[18,33,42],muted:[85,102,110],line:[200,210,212],accent:[14,106,130],white:[255,255,255],bad:[180,46,46],badBg:[252,232,230],panel:[243,246,246],lv:[[60,140,62],[217,180,0],[224,122,31],[199,59,59]]};
  const who=pdfSafe(S.who||t.label),today=ppToday();
- const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+16,bottom:56},styles:{font:'helvetica',fontSize:8.5,cellPadding:4,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5}};
+ const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+16,bottom:56},styles:{font:PF,fontSize:8.5,cellPadding:4,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5}};
  let y;const ensure=n=>{if(y+n>H-70){doc.addPage();y=M+20}};
- doc.setFillColor(...C.ink);doc.rect(0,0,W,104,'F');doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(125,200,220);doc.text('PRIVATE-SECTOR PARTNER DIRECTORY   |   '+t.label.toUpperCase()+' PACE PLAN',M,36);
- let fs=22;doc.setFontSize(fs);while(fs>11&&doc.getTextWidth(who)>CW-170){fs-=1;doc.setFontSize(fs)}doc.setTextColor(...C.white);doc.text(who,M,62);
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(190,205,210);doc.text(`${L.length} partner${L.length===1?'':'s'}   |   Generated ${today}`,M,84);
- const pill='PUBLIC SAFETY USE ONLY';doc.setFont('helvetica','bold');doc.setFontSize(8.5);const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...C.bad);doc.roundedRect(W-M-pw,30,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,44.5,{align:'center'});
- y=128;doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(doc.splitTextToSize('24/7 non-public numbers that companies gave to public safety. Call in order, P to E. Give your name, agency and a callback through your dispatch center. Do not publish or share outside public safety.',CW),M,y);y+=34;
- L.forEach(p=>{ensure(150);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(...C.ink);doc.text(pdfSafe(p.org),M,y,{maxWidth:CW-170});
+ doc.setFillColor(...C.ink);doc.rect(0,0,W,104,'F');doc.setFont(PF,'bold');doc.setFontSize(8);doc.setTextColor(125,200,220);doc.text('PRIVATE-SECTOR PARTNER DIRECTORY   |   '+t.label.toUpperCase()+' PACE PLAN',M,36);
+ doc.setTextColor(...C.white);pdfTitle(doc,who,M,62,CW-170,22);
+ doc.setFont(PF,'normal');doc.setFontSize(9);doc.setTextColor(190,205,210);doc.text(`${L.length} partner${L.length===1?'':'s'}   |   Generated ${today}`,M,84);
+ const pill='PUBLIC SAFETY USE ONLY';doc.setFont(PF,'bold');doc.setFontSize(8.5);const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...C.bad);doc.roundedRect(W-M-pw,30,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,44.5,{align:'center'});
+ y=128;doc.setFont(PF,'normal');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(doc.splitTextToSize('24/7 non-public numbers that companies gave to public safety. Call in order, P to E. Give your name, agency and a callback through your dispatch center. Do not publish or share outside public safety.',CW),M,y);y+=34;
+ L.forEach(p=>{ensure(150);doc.setFont(PF,'bold');doc.setFontSize(11.5);doc.setTextColor(...C.ink);doc.text(pdfSafe(p.org),M,y,{maxWidth:CW-170});
   const od=ppOverdue(p),dr=!ppReady(p);doc.setFontSize(8.5);doc.setTextColor(...(od||dr?C.bad:C.muted));doc.text(dr?'DRAFT SHEET':od?'OVERDUE: review by '+pdfSafe(p.review):'Review by '+pdfSafe(p.review||'?'),W-M,y,{align:'right'});
   doc.setDrawColor(...C.accent);doc.setLineWidth(1.5);doc.line(M,y+5,M+30,y+5);doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M+30,y+5,W-M,y+5);y+=12;
   doc.autoTable({...base,startY:y,head:[['','24/7 contact','Method','Monitored','Answered by']],body:p.rungs.map(r=>[r.rung[0],pdfSafe(r.contact),pdfSafe(r.method),pdfSafe(r.mon),pdfSafe(r.by)]),
@@ -806,14 +829,14 @@ function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',
   if(p.locs.length){doc.autoTable({...base,startY:y,head:[['Site','Address','On-site 24/7','Before you arrive']],body:p.locs.map(l=>[pdfSafe(l.name),pdfSafe(l.addr),pdfSafe(l.contact),pdfSafe(l.notes)]),columnStyles:{0:{cellWidth:110,fontStyle:'bold'},2:{cellWidth:100,fontStyle:'bold'}}});y=doc.lastAutoTable.finalY+4}
   y+=18});
  const n=doc.getNumberOfPages();for(let pg=1;pg<=n;pg++){doc.setPage(pg);
-  if(S.sample){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.bad);doc.text('SAMPLE',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(pg>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('PRIVATE-SECTOR PARTNER DIRECTORY  |  '+who.toUpperCase(),M,14);doc.setTextColor(255,170,160);doc.text('PUBLIC SAFETY USE ONLY',W-M,14,{align:'right'})}
-  doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
+  if(S.sample){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont(PF,'bold');doc.setFontSize(110);doc.setTextColor(...C.bad);doc.text('SAMPLE',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
+  if(pg>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont(PF,'bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('PRIVATE-SECTOR PARTNER DIRECTORY  |  '+who.toUpperCase(),M,14);doc.setTextColor(255,170,160);doc.text('PUBLIC SAFETY USE ONLY',W-M,14,{align:'right'})}
+  doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont(PF,'normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Contains non-public numbers. Public safety use only. Built with PACE Snap.',M,H-28);doc.text(`Page ${pg} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`Private-sector partner directory - ${who}`,subject:'24/7 non-public partner contacts',creator:'PACE Snap'});return doc}
-async function exportPPPDF(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
+async function exportPPPDF(btn){PDF_MISS.clear();const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
  try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
- try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.')}catch(e){console.error(e);toast('PDF export failed: '+e.message)}
+ try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.'+pdfMissNote())}catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 let PPDEL='';
 /* ================= onboarding, save/load, csv, events ================= */
@@ -852,7 +875,7 @@ const wzStore=()=>persist('pace-snap-onb-step',String(ONB));
 function wzBody(){const T_=T();
  switch(ONB){
  case 0:return `<p>In about ten minutes you will learn how PACE Snap works by building <b>your own plan</b>. Each step teaches one idea and asks for one thing. Everything saves as you go, so you can leave and pick up later with <b>Guided setup</b>.</p>
-  <div class="grid2"><label class="fld">Name or call sign<input type="text" data-w="who" value="${esc(S.who)}" placeholder="${esc(T_.whoP)}"></label><label class="fld">Home base / area<input type="text" data-w="base" value="${esc(S.base)}" placeholder="${esc(T_.baseP)}"></label></div>
+  <div class="grid2"><label class="fld">Name or call sign<input type="text" maxlength="120" data-w="who" value="${esc(S.who)}" placeholder="${esc(T_.whoP)}"></label><label class="fld">Home base / area<input type="text" data-w="base" value="${esc(S.base)}" placeholder="${esc(T_.baseP)}"></label></div>
   <p class="muted">This appears at the top of the plan you share.</p>
   <div class="row g8"><button type="button" class="btn sm" data-act="wzSample">${WZSAMPLEARM?'Replace your plan with the sample? Click again':'Just show me a finished sample plan'}</button></div>`;
  case 1:return `<p>PACE is a military-derived method. Instead of improvising when something fails, you decide in advance what comes next.</p>
@@ -863,7 +886,7 @@ function wzBody(){const T_=T();
   return `<p>Everyone reaches you for different reasons. <b>Each reason gets its own ladder</b>, because the best method for a duty officer is not the best one for your family. Keep what applies, and add your own.</p>
   <div class="wzlist">${S.fns.map((f,i)=>`<label class="wzchk"><input type="checkbox" data-act="wzFn" data-idx="${i}" ${f.on?'checked':''}><span>${esc(f.name)}</span></label>`).join('')}</div>
   ${sug.length?`<div class="row g6"><span class="muted">Add:</span>${sug.map(n=>`<button type="button" class="ev" data-act="wzFnAdd" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
-  <div class="row g8 aend"><label class="fld fx240">Another reason<input type="text" id="w-newfn" placeholder="e.g. My mutual-aid partners reach me"></label><label class="fld">Type<select id="w-newtype">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="wzFnAdd">Add</button></div>
+  <div class="row g8 aend"><label class="fld fx240">Another reason<input type="text" id="w-newfn" maxlength="120" placeholder="e.g. My mutual-aid partners reach me"></label><label class="fld">Type<select id="w-newtype">${Object.entries(TYPES_S).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="wzFnAdd">Add</button></div>
   ${wzTip('Think of the three people most likely to need you on your worst day. Their reasons are your functions.')}`}
  case 3:{const groups=[...new Set(allAssets().map(a=>a.g))],inv=invList(),paths=new Set(inv.flatMap(a=>a.path)).size;
   return `<p>Check <b>only what you really carry and can operate today</b>. The kit starts empty on purpose, so the plan reflects reality and not wishes.</p>
@@ -887,7 +910,7 @@ function wzBody(){const T_=T();
   ${wzTip('The ladder is only as good as its weakest shared dependency. If two rungs fail together, they are one rung.')}`}
  case 6:{const U=wzUsed();if(!U.length)return '<div class="flag bad">Your ladders are empty. Go back to build them.</div>';
   return `<p>Now give people what they will actually use to reach you on each method. You enter each one once, and it applies to every reason that uses it.</p>
-  ${U.map(u=>`<div class="wzcard"><div class="row g8"><b>${esc(u.A.name)}</b>${pathChips(u.A)}</div><label class="fld">How others reach you<input type="text" data-w="contact" data-id="${esc(u.A.id)}" value="${esc(wzFirst('c',u))}" placeholder="${esc(contactHint(u.A))}"></label><div class="muted fs125">Used for: ${u.fns.map(f=>esc(f.name)).join('; ')}</div></div>`).join('')}
+  ${U.map(u=>`<div class="wzcard"><div class="row g8"><b>${esc(u.A.name)}</b>${pathChips(u.A)}</div><label class="fld">How others reach you<input type="text" maxlength="200" data-w="contact" data-id="${esc(u.A.id)}" value="${esc(wzFirst('c',u))}" placeholder="${esc(contactHint(u.A))}"></label><div class="muted fs125">Used for: ${u.fns.map(f=>esc(f.name)).join('; ')}</div></div>`).join('')}
   ${wzTip('Write it the way a caller would dial it. A contact that needs explaining will fail under stress.')}`}
  case 7:{const U=wzUsed();if(!U.length)return '<div class="flag bad">Your ladders are empty. Go back to build them.</div>';
   const un=U.filter(u=>!monEff(u.fns[0].id,u.A.id).confirmed).length;
@@ -901,7 +924,7 @@ function wzBody(){const T_=T();
   ${wzTip('Triggers are conditions, not incidents. "Callers cannot reach the rungs above" works for every hazard.')}`}
  case 8:{const onL=new Set(wzUsed().map(u=>u.A.id)),used=new Set(S.alts.map(x=>x.id)),pool=invList().filter(a=>!used.has(a.id));
   return `<p>Anything else that reaches you goes here: a second or third carrier, a spare radio, another email. Backups stay <b>off the ladders</b> so the plan stays clean, and appear as one short list. This step is optional.</p>
-  ${S.alts.map((x,i)=>asset(x.id)&&S.inv[x.id]?`<div class="wzcard"><b>${esc(asset(x.id).name)}</b><div class="grid2"><label class="fld">How others reach you<input type="text" data-w="altc" data-i="${i}" value="${esc(x.contact||'')}" placeholder="${esc(contactHint(asset(x.id)))}"></label><label class="fld">Note<input type="text" data-w="altn" data-i="${i}" value="${esc(x.note||'')}" placeholder="e.g. covers the coast"></label></div><div><button type="button" class="btn sm" data-act="wzAltDel" data-i="${i}">Remove</button></div></div>`:'').join('')}
+  ${S.alts.map((x,i)=>asset(x.id)&&S.inv[x.id]?`<div class="wzcard"><b>${esc(asset(x.id).name)}</b><div class="grid2"><label class="fld">How others reach you<input type="text" maxlength="200" data-w="altc" data-i="${i}" value="${esc(x.contact||'')}" placeholder="${esc(contactHint(asset(x.id)))}"></label><label class="fld">Note<input type="text" data-w="altn" data-i="${i}" value="${esc(x.note||'')}" placeholder="e.g. covers the coast"></label></div><div><button type="button" class="btn sm" data-act="wzAltDel" data-i="${i}">Remove</button></div></div>`:'').join('')}
   ${pool.length?`<div class="row g8 aend"><label class="fld fx220">Add from your kit<select id="w-altpick"><option value="">Choose a method</option>${pool.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}${onL.has(a.id)?' (already on a ladder)':''}</option>`).join('')}</select></label><button type="button" class="btn sm" data-act="wzAltAdd">Add</button></div>`:'<p class="muted">Everything in your kit is already listed.</p>'}
   ${wzTip('Redundancy is cheap on paper and priceless in practice. Three carriers means three numbers people can try.')}`}
  case 9:{const G=gates(),Fs=activeFns();const fix={'Complete':6,'Monitored':7,'Distinguishable':5,'Feasible':4,'Survives every drill':3};
