@@ -240,14 +240,36 @@ const NONE=Object.freeze(Object.create(null));
 let TIER='personal';try{TIER=localStorage.getItem('pace-snap-tier')||'personal'}catch(e){}if(!own(TIERS,TIER))TIER='personal';
 const T=()=>TIERS[TIER];
 let S,SCEN,ASSETS;
-const fresh=(k=TIER)=>{const t=TIERS[k];return{sample:false,who:'',by:'',base:'',partners:[],
+/* Plan format version, stored inside every plan (v) and in save files (version). rev counts writes, so a tab that
+   is behind another tab never overwrites it. Both stay first in the object so save() can read them cheaply. */
+const PLAN_V=5;
+const fresh=(k=TIER)=>{const t=TIERS[k];return{rev:0,v:PLAN_V,sample:false,who:'',by:'',base:'',partners:[],
  fns:JSON.parse(JSON.stringify(t.fns)),inv:dict(),custom:[],alts:[],manual:dict(),rate:dict(),contact:dict(),owner:dict(),mode:dict(),mon:dict(),tested:dict(),cad:dict(),trig:dict(),attest:{acc:false,suit:false},tab:t.fns[0].id}};
 function loadState(){SCEN=T().scen;ASSETS=T().assets;let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}
- BAD=null;try{S=raw?cleanPlan(TIER,JSON.parse(raw)):fresh()}catch(e){S=fresh();BAD={tier:TIER,err:e}}}
+ BAD=null;LASTSAVED='';KNOWNREV=storedRev(TIER);try{S=raw?cleanPlan(TIER,JSON.parse(raw)):fresh();if(raw)LASTSAVED=bodyOf(S)}catch(e){S=fresh();BAD={tier:TIER,err:e}}}
 /* Crash safety. BAD: the stored plan for this tier could not be read. RECOVER: the recovery screen is showing for
    this tier. Nothing is saved for a tier in recovery, so the stored copy is never overwritten by accident. */
 let BAD=null,RECOVER=null;
-const save=()=>{if(RECOVER===TIER)return;try{localStorage.setItem('pace-snap-v5-'+TIER,JSON.stringify(S));localStorage.setItem('pace-snap-tier',TIER)}catch(e){}};
+const planKey=k=>'pace-snap-v5-'+k;
+/* Characters this app keeps in localStorage. Browsers allow about 5 million per site, and jdlee77.github.io is shared
+   with the owner's other GitHub Pages projects, so warn well before that. */
+const STORE_WARN=3e6;
+const storeSize=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('pace-snap'))n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}return n};
+/* Every write goes through persist(). The first failure (storage full or blocked) shows a banner that stays until a
+   write succeeds again, because otherwise everything typed after that point is lost on reload without warning. */
+let SAVEFAIL=false;
+function persist(k,v){try{localStorage.setItem(k,v);if(SAVEFAIL){SAVEFAIL=false;saveWarn()}return true}catch(e){if(!SAVEFAIL){SAVEFAIL=true;saveWarn()}return false}}
+function saveWarn(){const b=$('savewarn');if(!b)return;b.hidden=!SAVEFAIL;
+ b.innerHTML=SAVEFAIL?'<b>Changes are not being saved on this device.</b> The browser refused to store them (storage is full or blocked). Use <button type="button" class="btn sm" data-act="saveFile">Save progress</button> now to keep a copy.':''}
+const storedRev=k=>{let raw=null;try{raw=localStorage.getItem(planKey(k))}catch(e){}const m=raw&&/^\{"rev":(\d+)/.exec(raw);return raw?(m?+m[1]:0):-1};
+/* KNOWNREV: the stored revision this tab last read or wrote for the current tier. */
+let LASTSAVED='',LASTTIER='',KNOWNREV=-1;
+const bodyOf=p=>JSON.stringify({...p,rev:0});
+const save=()=>{if(RECOVER===TIER)return;if(LASTTIER!==TIER&&persist('pace-snap-tier',TIER))LASTTIER=TIER;const sr=storedRev(TIER);
+ /* Another tab wrote this plan after we read it: show its version instead of overwriting it. */
+ if(sr>KNOWNREV&&sr>0){try{S=cleanPlan(TIER,JSON.parse(localStorage.getItem(planKey(TIER))));KNOWNREV=sr;LASTSAVED=bodyOf(S);render();toast('This plan was changed in another tab. Showing the latest version.')}catch(e){}return}
+ const body=bodyOf(S);if(body===LASTSAVED&&sr<=KNOWNREV)return;
+ S.rev=Math.max(0,sr)+1;if(persist(planKey(TIER),JSON.stringify(S))){LASTSAVED=body;KNOWNREV=S.rev}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allAssets=()=>ASSETS.concat(S.custom);
@@ -700,6 +722,7 @@ function ppImport(texts){let add=0,upd=0,bad=0;const L=ppList();
  let why='';texts.forEach(t=>{let ps;try{ps=ppParse(t)}catch(e){bad++;why=e.message;return}
   ps.forEach(p=>{p.imported=ppToday();const i=L.findIndex(x=>ppKey(x.org)===ppKey(p.org));if(i>=0){L[i]=p;upd++}else{L.push(p);add++}})});
  L.sort((a,b)=>a.org.localeCompare(b.org));render();
+ if(storeSize()>STORE_WARN)setTimeout(()=>toast('Browser storage for this site is nearly full. Use Save progress to keep a copy, and remove partners you no longer need.'),2400);
  const msg=[add?add+' partner'+(add===1?'':'s')+' added':'',upd?upd+' updated':'',bad?(add||upd?`${bad} file${bad===1?'':'s'} skipped (not a contact sheet)`:why):''].filter(Boolean).join(', ');if(msg)toast(msg)}
 function ppFlags(p){const f=[];if(p.status!=='ready')f.push(['bad','The company marked this sheet as a draft. Some numbers may not be staffed 24/7 or may be public.']);
  if(ppOverdue(p))f.push(['bad',`Overdue for review since ${p.review}. Ask ${p.org} for a fresh sheet before relying on it.`]);
@@ -782,7 +805,7 @@ function contactHint(A){const p=A.path;
 function wzMonBase(f,id){const b={...monEff(f,id)};delete b.confirmed;return b}
 function wzMon(id,patch){activeFns().forEach(f=>{const o=monSet(f.id,id);Object.assign(o,wzMonBase(f.id,id),patch)});save()}
 function wzSync(){render();wzRender()}
-const wzStore=()=>{try{localStorage.setItem('pace-snap-onb-step',String(ONB))}catch(e){}};
+const wzStore=()=>persist('pace-snap-onb-step',String(ONB));
 function wzBody(){const T_=T();
  switch(ONB){
  case 0:return `<p>In about ten minutes you will learn how PACE Snap works by building <b>your own plan</b>. Each step teaches one idea and asks for one thing. Everything saves as you go, so you can leave and pick up later with <b>Guided setup</b>.</p>
@@ -859,7 +882,7 @@ function wzRender0(){const st=WZ[ONB],last=ONB===WZ.length-1,card=$('onbC'),old=
 function onbOpen(){if(TIER!=='personal'){save();TIER='personal';loadState();render()}
  if(RECOVER===TIER)return;
  let n=0;try{n=+localStorage.getItem('pace-snap-onb-step')||0}catch(e){}ONB=Math.min(Math.max(n,0),WZ.length-1);wzRender();$('onb').hidden=false;$('onbC').focus()}
-function onbClose(){$('onb').hidden=true;wzStore();render();try{localStorage.setItem('pace-snap-onb','1')}catch(e){}}
+function onbClose(){$('onb').hidden=true;wzStore();render();persist('pace-snap-onb','1')}
 function wzGo(i){if(i>ONB){if(ONB===2&&!activeFns().length)return toast('Keep at least one reason switched on');if(ONB===3&&!invList().length)return toast('Add at least one method you have')}
  ONB=Math.min(Math.max(i,0),WZ.length-1);wzStore();render();wzRender();const b=$('onbB');if(b)b.scrollTop=0;$('onbC').focus()}
 function wzIn(t,w,ev){const id=t.dataset.id;const text=['who','base','contact','rd','sched','tested','altc','altn'].includes(w);if(text!==(ev==='input'))return;
@@ -901,8 +924,12 @@ function cleanPartners(v){const out=[],seen=new Set();
    caps:vArr(p.caps,50).filter(c=>typeof c==='string').map(c=>c.slice(0,500)),
    locs:vArr(p.locs,50).filter(isObj).map(l=>({name:vStr(l.name),addr:vStr(l.addr),contact:vStr(l.contact),notes:vStr(l.notes)}))})}
  return out}
+/* Format migrations: MIGRATE[n] turns a version-n plan into version n+1. Plans saved before versioning are v5. */
+const MIGRATE={};
+function migrate(p){let v=Number.isInteger(p.v)?p.v:5;if(v>PLAN_V)throw new Error('This plan was saved by a newer version of PACE Snap');
+ while(v<PLAN_V){if(!MIGRATE[v])throw new Error('No migration from plan version '+v);p=MIGRATE[v](p);v++}return p}
 function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isObj(p))throw new Error('Plan is not an object');
- const t=TIERS[k],o=fresh(k);
+ p=migrate(p);const t=TIERS[k],o=fresh(k);o.rev=Number.isInteger(p.rev)&&p.rev>=0?p.rev:0;
  o.sample=p.sample===true;o.who=vStr(p.who,200);o.by=vStr(p.by,200);o.base=vStr(p.base,200);
  if(Array.isArray(p.fns)){const seen=new Set(),fns=[];
   for(const f of p.fns.slice(0,60)){if(!isObj(f)||!okId(f.id)||seen.has(f.id))continue;seen.add(f.id);
@@ -932,13 +959,14 @@ function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isO
  return o}
 function saveFile(){save();const plans={};
  Object.keys(TIERS).forEach(k=>{if(k===TIER){plans[k]=S;return}try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)plans[k]=cleanPlan(k,JSON.parse(r))}catch(e){}});
- dl(`PACE-Snap-Save-${slug(S.who)}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:'pace-snap',version:5,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
+ dl(`PACE-Snap-Save-${slug(S.who)}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:'pace-snap',version:PLAN_V,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
 function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('That file is not a PACE Snap save')}
  if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toast('That file is not a PACE Snap save');
+ if(typeof o.version==='number'&&o.version>PLAN_V)return toast('This file is from a newer version of PACE Snap. Reload the page to update, then try again.');
  /* Validate every plan first; only plans that pass are written to localStorage. */
  const mem={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const c=cleanPlan(k,o.plans[k]);if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
  if(!n)return toast(skip?'None of the plans in that file could be opened':'No plans found in that file');
- Object.keys(mem).forEach(k=>{try{localStorage.setItem('pace-snap-v5-'+k,JSON.stringify(mem[k]))}catch(e){}});
+ Object.keys(mem).forEach(k=>{mem[k].rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(mem[k]))});
  TIER=own(mem,o.tier)?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`+(skip?`, skipped ${skip} that could not be opened`:''))}
 /* Dry run: build the plan text and CSV for a cleaned plan in memory, so a file that would break the app is never stored. */
 function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;try{TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();planText();buildCSV(true);return true}
@@ -1049,5 +1077,8 @@ $('onbC').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset
 $('ppfile').addEventListener('change',e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;if(fs.some(f=>f.size>2e6))return toast('One of those files is too large');
  Promise.all(fs.map(f=>f.text())).then(ppImport,()=>toast('Could not read that file'))});
 $('loadfile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>5e6)return toast('That file is too large');const r=new FileReader();r.onload=()=>loadFromText(String(r.result));r.onerror=()=>toast('Could not read that file');r.readAsText(f)});
+/* Another tab changed this tier's plan: show the new version here as well, without writing it back (A3). */
+window.addEventListener('storage',e=>{if(e.key!==planKey(TIER)||RECOVER===TIER)return;
+ try{S=e.newValue?cleanPlan(TIER,JSON.parse(e.newValue)):fresh();KNOWNREV=storedRev(TIER);LASTSAVED=bodyOf(S);BAD=null;render();toast('Updated from another tab')}catch(err){}});
 loadState();render();
 let seen=false;try{seen=!!localStorage.getItem('pace-snap-onb')}catch(e){}if(!seen)onbOpen();
