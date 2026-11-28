@@ -1,0 +1,21 @@
+/* Partly unreadable stored plans and files are never cleaned silently (QA cross-browser, medium 1). */
+const KEY='pace-snap-v5-personal',BK='pace-snap-backup-personal';
+const withStored=(raw,o={})=>boot({store:{'pace-snap-onb':'1',[KEY]:raw},...o});
+test('stored plan with an unreadable function: backup kept, notice shown, readable parts kept',()=>{const raw=JSON.stringify({who:'Pat',fns:[null,{id:'cmd',name:'Duty officer',type:'any',on:true}]});
+ const a=withStored(raw);assert.equal(a.run('S.who'),'Pat');const b=JSON.parse(a.store[BK]);assert.equal(b.raw,raw);assert.deepEqual(b.drops,['1 function']);
+ assert.ok(a.html('head').includes("couldn't be read and was left out"));assert.ok(a.html('head').includes('1 function'))});
+test('a list that is not a list, and a custom item with no path, are reported',()=>{const a=withStored(JSON.stringify({fns:'x',custom:[{id:'x1',g:'Radio',name:'n'}],inv:{x1:true}}));
+ const d=JSON.parse(a.store[BK]).drops;assert.ok(d.includes('the function list (unreadable)'));assert.ok(d.includes('1 custom kit item'))});
+test('agency partner entries that cannot be read are reported',()=>{const a=boot({store:{'pace-snap-onb':'1','pace-snap-tier':'agency','pace-snap-v5-agency':JSON.stringify({partners:[{},{org:'Acme',rungs:[{rung:'Primary',contact:'1'},{rung:'Bogus'}]}]})}});
+ assert.deepEqual(JSON.parse(a.store['pace-snap-backup-agency']).drops,['1 partner','1 partner contact row'])});
+test('a clean stored plan makes no backup and no notice',()=>{const a=boot({store:{'pace-snap-onb':'1'}});a.run('loadSample();save()');const b=boot({store:a.store});
+ assert.equal(b.store[BK],undefined);assert.ok(!b.html('head').includes('left out'))});
+test('Download original gives a save file that Load progress accepts; Dismiss hides the notice for good',()=>{const raw=JSON.stringify({who:'Pat',fns:[null]});const a=withStored(raw);
+ a.click({act:'backupGet'});const d=a.downloads().pop();const f=JSON.parse(d.text);assert.equal(f.app,'pace-snap');assert.deepEqual(f.plans.personal,JSON.parse(raw));
+ a.click({act:'backupHide'});assert.ok(!a.html('head').includes('left out'));assert.ok(a.store[BK]);const b=boot({store:a.store});assert.ok(!b.html('head').includes('left out'))});
+test('if the backup cannot be stored, the recovery screen opens and the original is untouched',()=>{const raw=JSON.stringify({who:'Pat',fns:[null]});
+ const a=withStored(raw,{quota:k=>k.startsWith('pace-snap-backup')});assert.ok(a.html('head').includes("couldn't be opened"));assert.equal(a.store[KEY],raw)});
+test('Load progress lists what will be left out and writes nothing until confirmed',()=>{const a=boot({store:{'pace-snap-onb':'1'}});const before=a.store[KEY];
+ const file=JSON.stringify({app:'pace-snap',version:5,tier:'personal',plans:{personal:{who:'From file',custom:[{id:'x1',g:'Radio',name:'n'}],rate:{firstnet:[9,9,9,9]}}}});
+ a.run(`loadFromText(${JSON.stringify(file)})`);const h=a.html('head');assert.ok(h.includes('Load this file?'),h.slice(0,400));assert.ok(h.includes("can't be read and will be left out"));assert.ok(h.includes('1 custom kit item, 1 rating'));
+ assert.equal(a.store[KEY],before);a.run('ACT.loadConfirm()');assert.equal(a.run('S.who'),'From file')});

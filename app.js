@@ -248,7 +248,13 @@ const PLAN_V=5;
 const fresh=(k=TIER)=>{const t=TIERS[k];return{rev:0,v:PLAN_V,sample:false,who:'',by:'',base:'',partners:[],
  fns:JSON.parse(JSON.stringify(t.fns)),inv:dict(),custom:[],alts:[],manual:dict(),rate:dict(),contact:dict(),owner:dict(),mode:dict(),mon:dict(),tested:dict(),cad:dict(),trig:dict(),attest:{acc:false,suit:false},tab:t.fns[0].id}};
 function loadState(){SCEN=T().scen;ASSETS=T().assets;let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}
- BAD=null;LASTSAVED='';KNOWNREV=storedRev(TIER);try{S=raw?cleanPlan(TIER,JSON.parse(raw)):fresh();if(raw)LASTSAVED=bodyOf(S)}catch(e){S=fresh();BAD={tier:TIER,err:e}}}
+ BAD=null;LASTSAVED='';KNOWNREV=storedRev(TIER);
+ /* If cleaning drops anything from the stored plan, keep the raw value as a backup first and say so (notice in the
+    header card). If even the backup cannot be stored, open the recovery screen rather than lose the original. */
+ try{const drops=[];S=raw?cleanPlan(TIER,JSON.parse(raw),drops):fresh();
+  if(raw&&drops.length&&!keepBackup(TIER,raw,drops))throw new Error('Part of this plan could not be read ('+drops.join(', ')+') and there is no room to keep a backup of the original.');
+  if(raw&&!drops.length)LASTSAVED=bodyOf(S)}catch(e){S=fresh();BAD={tier:TIER,err:e}} /* after a backup, the next render stores the cleaned plan */
+ const b=readBackup(TIER);BACKUP=b&&!b.dismissed?{when:b.when,drops:b.drops||[]}:null}
 /* Crash safety. BAD: the stored plan for this tier could not be read. RECOVER: the recovery screen is showing for
    this tier. Nothing is saved for a tier in recovery, so the stored copy is never overwritten by accident. */
 let BAD=null,RECOVER=null;
@@ -409,7 +415,10 @@ function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
  <h1>${t.h1}</h1><p class="muted">${t.intro}</p>
  <div class="row g8"><button type="button" class="btn sm" data-act="help">Guided setup</button><button type="button" class="btn sm" data-act="saveFile">Save progress</button><button type="button" class="btn sm" data-act="loadFile">Load progress</button><button type="button" class="btn sm" data-act="allPdf">Download all plans (PDF)</button><button type="button" class="btn sm" data-act="sample">${SAMPLEARM?'Replace my plan? Click again':'Load sample plan'}</button><label class="themesel">Theme<select id="theme" data-chg="theme">${[['system','Match device'],['light','Light'],['dark','Dark']].map(([k,v])=>`<option value="${k}" ${THEME===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
  <nav class="secnav" aria-label="Sections"><a href="#s-fns">1 Reasons</a><a href="#s-kit">2 Kit</a><a href="#s-plan">3 Ladders</a><a href="#s-matrix">Shared plan</a><a href="#s-drill">4 Stress test</a><a href="#s-ready">5 Ready and share</a>${ppOn()?'<a href="#s-partners">6 Partners</a>':''}</nav>
- ${PENDINGLOAD?`<div class="flag warn" role="alert"><b>Replace your ${esc(PENDINGLOAD.hit.map(k=>TIERS[k].label).join(', ').replace(/, ([^,]*)$/,' and $1'))} plan${PENDINGLOAD.hit.length===1?'':'s'} in this browser?</b> The file has ${PENDINGLOAD.n} plan${PENDINGLOAD.n===1?'':'s'}. Plans it does not include are kept.<div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="loadConfirm">Replace</button><button type="button" class="btn sm" data-act="loadCancel">Cancel</button></div></div>`:''}
+ ${BACKUP?`<div class="flag warn" role="status"><b>Part of this plan couldn't be read and was left out:</b> ${esc(BACKUP.drops.join(', '))}. The original was kept as a backup on this device.<div class="row g8 mt6"><button type="button" class="btn sm" data-act="backupGet">Download original</button><button type="button" class="btn sm" data-act="backupHide">Dismiss</button></div></div>`:''}
+ ${PENDINGLOAD?(P=>`<div class="flag warn" role="alert"><b>${P.hit.length?`Replace your ${esc(P.hit.map(k=>TIERS[k].label).join(', ').replace(/, ([^,]*)$/,' and $1'))} plan${P.hit.length===1?'':'s'} in this browser?`:'Load this file?'}</b> The file has ${P.n} plan${P.n===1?'':'s'}. Plans it does not include are kept.
+  ${Object.keys(P.drops).length?`<div class="mt6">Parts of the file can't be read and will be left out: ${Object.entries(P.drops).map(([k,d])=>`<b>${esc(TIERS[k].label)}:</b> ${esc(d.join(', '))}`).join('; ')}.</div>`:''}
+  <div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="loadConfirm">${P.hit.length?'Replace':'Load'}</button><button type="button" class="btn sm" data-act="loadCancel">Cancel</button></div></div>`)(PENDINGLOAD):''}
  ${S.sample?`<div class="flag warn"><b>This is a sample plan</b> with made-up contacts, so you can see what a finished plan looks like. <div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="clearSample">Clear sample and start my own</button></div></div>`:''}
  <div class="grid2">
   <label class="fld">${t.whoL}<input type="text" id="who" maxlength="120" data-bind="who" placeholder="${esc(t.whoP)}" value="${esc(S.who)}"></label>
@@ -1018,7 +1027,24 @@ function cleanPartners(v){const out=[],seen=new Set();
 const MIGRATE={};
 function migrate(p){let v=Number.isInteger(p.v)?p.v:5;if(v>PLAN_V)throw new Error('This plan was saved by a newer version of PACE Snap');
  while(v<PLAN_V){if(!MIGRATE[v])throw new Error('No migration from plan version '+v);p=MIGRATE[v](p);v++}return p}
-function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isObj(p))throw new Error('Plan is not an object');
+/* What cleanPlan(p) -> o left out, in words, so nothing is dropped silently: used for the backup notice (stored
+   plans) and the Load progress confirmation (files). Counts only real content, not normalization. */
+function cleanDrops(p,o){const out=[],add=(n,one,many)=>{if(n>0)out.push(`${n} ${n===1?one:many}`)},len=v=>Array.isArray(v)?v.length:0,
+ bad=(v,label,list)=>{if(v!=null&&(list?!Array.isArray(v):!isObj(v)))out.push(label+" (unreadable)")};
+ for(const [f,l] of [['who','the plan name'],['base','the area'],['by','"Prepared by"']])if(p[f]!=null&&typeof p[f]!=='string'&&typeof p[f]!=='number')out.push(l+' (unreadable)');
+ bad(p.fns,'the function list',true);if(Array.isArray(p.fns))add(p.fns.length-o.fns.filter(f=>p.fns.some(x=>isObj(x)&&x.id===f.id)).length,'function','functions');
+ bad(p.custom,'the custom kit item list',true);add(len(p.custom)-o.custom.length,'custom kit item','custom kit items');
+ bad(p.alts,'the backup method list',true);add(len(p.alts)-o.alts.length,'backup method','backup methods');
+ bad(p.partners,'the partner list',true);add(len(p.partners)-o.partners.length,'partner','partners');
+ if(Array.isArray(p.partners)){let n=0;for(const x of o.partners){const src=p.partners.find(q=>isObj(q)&&ppKey(vStr(q.org).trim())===ppKey(x.org));if(src)n+=len(src.rungs)-x.rungs.length}add(n,'partner contact row','partner contact rows')}
+ bad(p.inv,'the kit');if(isObj(p.inv))add(Object.keys(p.inv).filter(x=>p.inv[x]).length-Object.keys(o.inv).length,'kit selection','kit selections');
+ bad(p.manual,'the customized ladders');if(isObj(p.manual)){let n=Object.keys(p.manual).length-Object.keys(o.manual).length;
+  for(const f of Object.keys(o.manual))n+=Array.isArray(p.manual[f])?[0,1,2,3].filter(i=>p.manual[f][i]&&!o.manual[f][i]).length:0;add(n,'ladder rung','ladder rungs')}
+ bad(p.rate,'the ratings');if(isObj(p.rate))add(Object.keys(p.rate).length-Object.keys(o.rate).length,'rating','ratings');
+ const leaves=v=>isObj(v)?Object.values(v).reduce((t,x)=>t+(isObj(x)?Object.keys(x).length:1),0):0,oleaves=v=>Object.values(v).reduce((t,x)=>t+Object.keys(x).length,0);
+ for(const [f,one,many] of [['contact','contact detail','contact details'],['owner','owner','owners'],['mode','mode','modes'],['tested','test date','test dates'],['cad','test cadence','test cadences'],['trig','step-down trigger','step-down triggers'],['mon','monitoring setting','monitoring settings']]){bad(p[f],'the '+many);add(leaves(p[f])-oleaves(o[f]),one,many)}
+ return out}
+function cleanPlan(k,p,drops){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isObj(p))throw new Error('Plan is not an object');
  p=migrate(p);const t=TIERS[k],o=fresh(k);o.rev=Number.isInteger(p.rev)&&p.rev>=0?p.rev:0;
  o.sample=p.sample===true;o.who=vStr(p.who,200);o.by=vStr(p.by,200);o.base=vStr(p.base,200);
  if(Array.isArray(p.fns)){const seen=new Set(),fns=[];
@@ -1046,7 +1072,14 @@ function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isO
  if(isObj(p.attest))for(const a of ['acc','suit','gov','compat'])if(p.attest[a]===true)o.attest[a]=true;
  o.tab=okId(p.tab)&&o.fns.some(f=>f.id===p.tab)?p.tab:o.fns[0].id;
  o.partners=cleanPartners(p.partners);
+ if(drops)drops.push(...cleanDrops(p,o));
  return o}
+/* Backups (pace-snap-backup-<tier>, newest only): the raw stored plan, kept before any of it is dropped. */
+const BACKUP_MAX=2e6;let BACKUP=null;
+const backupKey=k=>'pace-snap-backup-'+k;
+function readBackup(k){try{const r=localStorage.getItem(backupKey(k));return r?JSON.parse(r):null}catch(e){return null}}
+function keepBackup(k,raw,drops){if(raw.length>BACKUP_MAX)return false;const old=readBackup(k);if(old&&old.raw===raw)return true;
+ return persist(backupKey(k),JSON.stringify({when:new Date().toISOString(),tier:k,drops,dismissed:false,raw}))}
 function saveFile(){save();const plans={};
  Object.keys(TIERS).forEach(k=>{if(k===TIER){plans[k]=S;return}try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)plans[k]=cleanPlan(k,JSON.parse(r))}catch(e){}});
  dl(`PACE-Snap-Save-${slug(S.who)}-${localDate()}.json`,JSON.stringify({app:'pace-snap',version:PLAN_V,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
@@ -1054,11 +1087,12 @@ function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toastErr(
  if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toastErr('That file is not a PACE Snap save');
  if(typeof o.version==='number'&&o.version>PLAN_V)return toastErr('This file is from a newer version of PACE Snap. Reload the page to update, then try again.');
  /* Validate every plan first; only plans that pass are written to localStorage. */
- const mem={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const c=cleanPlan(k,o.plans[k]);if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
+ const mem={},drops={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const d=[];const c=cleanPlan(k,o.plans[k],d);if(d.length)drops[k]=d;if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
  if(!n)return toastErr(skip?'None of the plans in that file could be opened':'No plans found in that file');
  /* Only the tiers in the file are replaced (D6). If any of them already holds a plan, ask first. */
  save();const pl={mem,n,skip,tier:o.tier},hit=Object.keys(mem).filter(k=>{try{const r=localStorage.getItem(planKey(k));return r&&planHasData(JSON.parse(r))}catch(e){return false}});
- if(hit.length){disarm();PENDINGLOAD={...pl,hit};render();window.scrollTo({top:0});return}
+ /* Ask first when the file replaces plans that have data, or when parts of it cannot be read (they are listed). */
+ if(hit.length||Object.keys(drops).length){disarm();PENDINGLOAD={...pl,hit,drops};render();window.scrollTo({top:0});return}
  applyLoad(pl)}
 function applyLoad(pl){const {mem,n,skip}=pl;snapshot('Load progress',Object.keys(mem));
  Object.keys(mem).forEach(k=>{mem[k].rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(mem[k]))});
@@ -1114,6 +1148,9 @@ const ACT={
  sample:()=>{if(planHasData(S)&&!SAMPLEARM){SAMPLEARM=true;render();clearTimeout(ACT.h);ACT.h=setTimeout(()=>{SAMPLEARM=false;render()},5000);return}SAMPLEARM=false;snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
  undo:()=>undo(),
  toastClose:()=>{const t=$('toast');for(const c of ['show','act','err'])t.classList.remove(c)},
+ backupGet:()=>{const b=readBackup(TIER);if(!b)return toastErr('The backup is no longer on this device');let plan=null;try{plan=JSON.parse(b.raw)}catch(e){}
+  dl(`PACE-Snap-${slug(T().label)}-original-${localDate(new Date(b.when))}.json`,plan?JSON.stringify({app:'pace-snap',version:PLAN_V,saved:b.when,tier:TIER,plans:{[TIER]:plan}},null,1):b.raw,'application/json');toast('Original downloaded')},
+ backupHide:()=>{const b=readBackup(TIER);if(b){b.dismissed=true;persist(backupKey(TIER),JSON.stringify(b))}BACKUP=null;render()},
  loadConfirm:()=>{const p=PENDINGLOAD;PENDINGLOAD=null;if(p)applyLoad(p)},
  loadCancel:()=>{PENDINGLOAD=null;render();toast('Nothing was loaded')},
  eraseAll:()=>{if(!ERASEARM){ERASEARM=true;render();clearTimeout(ACT.eh);ACT.eh=setTimeout(()=>{ERASEARM=false;render()},5000);return}ERASEARM=false;ERASED=true;
