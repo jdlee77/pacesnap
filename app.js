@@ -243,8 +243,11 @@ let S,SCEN,ASSETS;
 const fresh=(k=TIER)=>{const t=TIERS[k];return{sample:false,who:'',by:'',base:'',partners:[],
  fns:JSON.parse(JSON.stringify(t.fns)),inv:dict(),custom:[],alts:[],manual:dict(),rate:dict(),contact:dict(),owner:dict(),mode:dict(),mon:dict(),tested:dict(),cad:dict(),trig:dict(),attest:{acc:false,suit:false},tab:t.fns[0].id}};
 function loadState(){SCEN=T().scen;ASSETS=T().assets;let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}
- try{S=raw?cleanPlan(TIER,JSON.parse(raw)):fresh()}catch(e){S=fresh()}}
-const save=()=>{try{localStorage.setItem('pace-snap-v5-'+TIER,JSON.stringify(S));localStorage.setItem('pace-snap-tier',TIER)}catch(e){}};
+ BAD=null;try{S=raw?cleanPlan(TIER,JSON.parse(raw)):fresh()}catch(e){S=fresh();BAD={tier:TIER,err:e}}}
+/* Crash safety. BAD: the stored plan for this tier could not be read. RECOVER: the recovery screen is showing for
+   this tier. Nothing is saved for a tier in recovery, so the stored copy is never overwritten by accident. */
+let BAD=null,RECOVER=null;
+const save=()=>{if(RECOVER===TIER)return;try{localStorage.setItem('pace-snap-v5-'+TIER,JSON.stringify(S));localStorage.setItem('pace-snap-tier',TIER)}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allAssets=()=>ASSETS.concat(S.custom);
@@ -467,8 +470,19 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button></div>
  <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include contact details in the CSV (numbers, frequencies, call signs, names, reach-out points). Leave off when compiling plans across organizations.</label>
  <textarea id="out" readonly aria-label="Plan as plain text">${esc(planText())}</textarea></section>`}
-function render(){curTab();computeAutos();renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners();save()}
-function light(){renderStatus();renderMatrix();renderDrill();renderReady()}
+function render(){if(BAD&&BAD.tier===TIER)return showRecovery(BAD.err);
+ try{RECOVER=null;curTab();computeAutos();renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners();save()}
+ catch(e){showRecovery(e)}}
+function light(){if(RECOVER===TIER)return;try{renderStatus();renderMatrix();renderDrill();renderReady()}catch(e){showRecovery(e)}}
+let RECOVERARM=false;
+function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecovery.err;console.error(err);RECOVER=TIER;const t=T(),tierBtns=Object.entries(TIERS).filter(([k])=>k!==TIER).map(([k,v])=>`<button type="button" class="btn sm" data-act="tier" data-id="${esc(k)}">${esc(v.label)} plan</button>`).join('');
+ $('onb').hidden=true;$('tierName').textContent='· '+t.label;$('status').innerHTML='<span class="vtag gap">Needs attention</span>';
+ ['fns','kit','plan','matrix','drill','ready','partners'].forEach(id=>{$(id).innerHTML=''});
+ $('head').innerHTML=`<section class="card" role="alert"><span class="eyebrow">${esc(t.label)} PACE plan</span><h1>This plan couldn't be opened</h1>
+  <p>The ${esc(t.label.toLowerCase())} plan saved in this browser has data PACE Snap can't display. Your other plans are not affected. Download a copy of the raw data first, so nothing is lost, then reset this plan to start it again or load a saved file.</p>
+  <div class="row"><button type="button" class="btn pri" data-act="recoverExport">Download raw data</button><button type="button" class="btn" data-act="recoverReset">${RECOVERARM?'Erase the '+esc(t.label.toLowerCase())+' plan? Click again':'Reset this plan'}</button><button type="button" class="btn" data-act="loadFile">Load progress</button></div>
+  ${tierBtns?`<p class="muted">Or open another plan:</p><div class="row">${tierBtns}</div>`:''}
+  <details><summary>Technical details</summary><pre class="mono">${esc(String(err&&err.message||err))}</pre></details></section>`}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2200)}
 
 /* ================= export ================= */
@@ -812,13 +826,15 @@ function wzBody(){const T_=T();
   <div class="wzcard"><b>Take it with you</b><div class="row" style="gap:8px"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="saveFile">Save progress</button><button type="button" class="btn" data-act="csv">Export CSV</button></div><span class="muted" style="font-size:12.5px">The shared plan is what you give to others. Save progress lets you continue later or on another device.</span></div>
   <div class="wzcard"><b>Now test it</b><ol><li>Make a real two-way contact on each rung, starting with the lowest.</li><li>Write the date in "Last tested" and repeat on the schedule you set.</li><li>Print a copy and keep it where you can find it without power or network.</li></ol></div>
   <div class="wzcard"><b>What next?</b><span class="muted" style="font-size:13px">The same flow works for a Unit, Agency, State or Region plan: pick a tier at the top of the full app. Use <b>Guided setup</b> any time to come back here.</span></div>`}}}
-function wzRender(){const st=WZ[ONB],last=ONB===WZ.length-1,card=$('onbC'),old=$('onbB');const top=old?old.scrollTop:0;
+function wzRender(){if(RECOVER===TIER){$('onb').hidden=true;return}try{wzRender0()}catch(e){showRecovery(e)}}
+function wzRender0(){const st=WZ[ONB],last=ONB===WZ.length-1,card=$('onbC'),old=$('onbB');const top=old?old.scrollTop:0;
  card.innerHTML=`<div class="wzh0"><div class="row" style="justify-content:space-between;gap:8px"><span class="mstep">Step ${ONB+1} of ${WZ.length} · ${st.n}</span><button type="button" class="btn sm" data-act="onbClose">Save and exit</button></div><h2 id="onbT">${st.t}</h2><div class="wzp" role="progressbar" aria-valuemin="1" aria-valuemax="${WZ.length}" aria-valuenow="${ONB+1}"><i style="width:${(ONB+1)/WZ.length*100}%"></i></div></div>
  <div class="wzb" id="onbB">${wzBody()}</div>
  <div class="wzf"><div class="dots" role="group" aria-label="Steps">${WZ.map((x,i)=>`<button type="button" data-act="onbGo" data-i="${i}" aria-label="Step ${i+1}: ${x.n}" ${i===ONB?'aria-current="step"':''}></button>`).join('')}</div>
  <div class="row" style="gap:8px">${ONB>0?'<button type="button" class="btn" data-act="onbBack">Back</button>':''}<button type="button" class="btn pri" data-act="${last?'onbClose':'onbNext'}">${last?'Finish':'Next'}</button></div></div>`;
  const nb=$('onbB');if(nb)nb.scrollTop=top}
 function onbOpen(){if(TIER!=='personal'){save();TIER='personal';loadState();render()}
+ if(RECOVER===TIER)return;
  let n=0;try{n=+localStorage.getItem('pace-snap-onb-step')||0}catch(e){}ONB=Math.min(Math.max(n,0),WZ.length-1);wzRender();$('onb').hidden=false;$('onbC').focus()}
 function onbClose(){$('onb').hidden=true;wzStore();render();try{localStorage.setItem('pace-snap-onb','1')}catch(e){}}
 function wzGo(i){if(i>ONB){if(ONB===2&&!activeFns().length)return toast('Keep at least one reason switched on');if(ONB===3&&!invList().length)return toast('Add at least one method you have')}
@@ -897,10 +913,13 @@ function saveFile(){save();const plans={};
 function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('That file is not a PACE Snap save')}
  if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toast('That file is not a PACE Snap save');
  /* Validate every plan first; only plans that pass are written to localStorage. */
- const mem={};let n=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{mem[k]=cleanPlan(k,o.plans[k]);n++}catch(e){}});
- if(!n)return toast('No plans found in that file');
+ const mem={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const c=cleanPlan(k,o.plans[k]);if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
+ if(!n)return toast(skip?'None of the plans in that file could be opened':'No plans found in that file');
  Object.keys(mem).forEach(k=>{try{localStorage.setItem('pace-snap-v5-'+k,JSON.stringify(mem[k]))}catch(e){}});
- TIER=own(mem,o.tier)?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`)}
+ TIER=own(mem,o.tier)?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`+(skip?`, skipped ${skip} that could not be opened`:''))}
+/* Dry run: build the plan text and CSV for a cleaned plan in memory, so a file that would break the app is never stored. */
+function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS;try{TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();planText();buildCSV(true);return true}
+ catch(e){console.error(e);return false}finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA}}
 function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v)&&!/^\+[\d\s().-]+$/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G.every(g=>g.ok),now=new Date().toISOString().slice(0,10);
  const H=['schema','exported','tier','plan_name','jurisdiction_or_region','prepared_by','plan_ready','gates_passed','gates_total','function','function_type','priority_tier','rto','reach_out_point','rung','asset','failure_paths','mode','monitoring','monitor_triggers','ready_within','schedule','last_tested','test_cadence','step_down_trigger','contact','answered_by','note'];
@@ -984,6 +1003,9 @@ const ACT={
  monTrig:d=>{const o=monSet(d.f,d.id);const df=monDefault(asset(d.id));const cur=o.t||[...df.t];o.t=cur.includes(d.e)?cur.filter(x=>x!==d.e):[...cur,d.e];o.m='trig';if(o.rd===undefined)o.rd=df.rd||'15 minutes';render()},
  copy:()=>{const ta=$('out');try{navigator.clipboard.writeText(ta.value).then(()=>toast('Plan copied'),()=>{ta.select();toast('Selected. Press Ctrl/Cmd+C')})}catch(e){ta.select();toast('Selected. Press Ctrl/Cmd+C')}},
  clearSample:()=>{S=fresh();SAMPLEARM=false;render();window.scrollTo({top:0});toast('Sample cleared. Your plan is empty.')},
+ recoverExport:()=>{let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}dl(`PACE-Snap-${slug(T().label)}-raw-data-${new Date().toISOString().slice(0,10)}.json`,raw||JSON.stringify(S),'application/json');toast('Raw data downloaded')},
+ recoverReset:()=>{if(!RECOVERARM){RECOVERARM=true;showRecovery();clearTimeout(ACT.vh);ACT.vh=setTimeout(()=>{RECOVERARM=false;if(RECOVER===TIER)showRecovery()},5000);return}
+  RECOVERARM=false;try{localStorage.removeItem('pace-snap-v5-'+TIER)}catch(e){}BAD=null;RECOVER=null;S=fresh();render();window.scrollTo({top:0});toast(T().label+' plan reset')},
  reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;S=fresh();render();window.scrollTo({top:0});toast('Plan cleared')}};
 const CHG={
  
