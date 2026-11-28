@@ -1,0 +1,749 @@
+{
+ "app": "pace-snap",
+ "version": 5,
+ "saved": "2026-11-28T05:44:32.058Z",
+ "tier": "agency",
+ "plans": {
+  "personal": {
+   "sample": true,
+   "who": "SAMPLE - Example Planner",
+   "by": "Example Planner, Comms Lead",
+   "base": "Example jurisdiction",
+   "partners": [],
+   "fns": [
+    {
+     "id": "cmd",
+     "name": "My agency or duty officer reaches me",
+     "type": "any",
+     "on": true
+    },
+    {
+     "id": "fam",
+     "name": "My household reaches me",
+     "type": "any",
+     "on": true
+    },
+    {
+     "id": "sa",
+     "name": "I receive alerts & situational awareness",
+     "type": "any",
+     "on": true
+    }
+   ],
+   "inv": {
+    "firstnet": true,
+    "attc": true,
+    "vz": true,
+    "tmo": true,
+    "b4ps": true,
+    "desk": true,
+    "home": true,
+    "starlink": true,
+    "d2c": true,
+    "msat": true,
+    "inreach": true,
+    "satphone": true,
+    "lmr": true,
+    "rptr": true,
+    "simplex": true,
+    "hf": true,
+    "shares": true,
+    "mesh": true,
+    "runner": true,
+    "x1700000000000": true
+   },
+   "custom": [
+    {
+     "id": "x1700000000000",
+     "g": "Your additions",
+     "name": "County EOC sat VoIP",
+     "path": [
+      "geo"
+     ],
+     "cond": [
+      "sky"
+     ],
+     "r": [
+      2,
+      2,
+      3,
+      2
+     ],
+     "bw": 3,
+     "m": "VoIP",
+     "note": "Added by you."
+    }
+   ],
+   "alts": [
+    {
+     "id": "attc",
+     "contact": "(555) 010-191",
+     "note": "Spare method"
+    },
+    {
+     "id": "vz",
+     "contact": "(555) 010-198",
+     "note": "Spare method"
+    },
+    {
+     "id": "tmo",
+     "contact": "(555) 010-205",
+     "note": "Spare method"
+    },
+    {
+     "id": "b4ps",
+     "contact": "duty16@example.org",
+     "note": "Spare method"
+    }
+   ],
+   "manual": {
+    "cmd": [
+     "firstnet",
+     "lmr",
+     "inreach",
+     "x1700000000000"
+    ]
+   },
+   "rate": {},
+   "contact": {
+    "cmd": {
+     "firstnet": "(555) 010-107",
+     "lmr": "Talkgroup EXAMPLE-2",
+     "inreach": "+8816 555 0103",
+     "runner": "Rally point EXAMPLE-4",
+     "x1700000000000": "sat 555-0199"
+    },
+    "fam": {
+     "firstnet": "(555) 010-135",
+     "lmr": "Talkgroup EXAMPLE-6",
+     "inreach": "+8816 555 0107",
+     "runner": "Rally point EXAMPLE-8"
+    },
+    "sa": {
+     "firstnet": "(555) 010-163",
+     "lmr": "Talkgroup EXAMPLE-10",
+     "inreach": "+8816 555 0111",
+     "runner": "Rally point EXAMPLE-12"
+    }
+   },
+   "owner": {},
+   "mode": {},
+   "mon": {
+    "cmd": {
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "lmr": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "inreach": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "fam": {
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "lmr": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "inreach": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "sa": {
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "lmr": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "inreach": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    }
+   },
+   "tested": {
+    "cmd": {
+     "firstnet": "2026-11-25",
+     "lmr": "2026-11-25",
+     "inreach": "2026-11-25",
+     "runner": "2026-11-25"
+    },
+    "fam": {
+     "firstnet": "2026-11-25",
+     "lmr": "2026-11-25",
+     "inreach": "2026-11-25",
+     "runner": "2026-11-25"
+    },
+    "sa": {
+     "firstnet": "2026-11-25",
+     "lmr": "2026-11-25",
+     "inreach": "2026-11-25",
+     "runner": "2026-11-25"
+    }
+   },
+   "cad": {},
+   "trig": {},
+   "attest": {
+    "acc": true,
+    "suit": true
+   },
+   "tab": "cmd"
+  },
+  "agency": {
+   "sample": true,
+   "who": "SAMPLE - Example County Emergency Management",
+   "by": "Example Planner, Comms Lead",
+   "base": "Example jurisdiction",
+   "partners": [
+    {
+     "org": "SAMPLE - Example Logistics, Inc.",
+     "level": "Company",
+     "area": "Example location",
+     "exported": "2026-11-25",
+     "review": "2027-01-27",
+     "status": "ready",
+     "imported": "2026-11-25",
+     "auth": "Security operations supervisor: site access, shutoffs, release of video",
+     "verify": "They call back through your dispatch center's published line before giving codes or hazmat details",
+     "caps": [
+      "Site access, keys and gate codes",
+      "Hazardous materials and chemical inventory",
+      "Resources we can offer (fuel, generators, vehicles, water, space)"
+     ],
+     "rungs": [
+      {
+       "rung": "Primary",
+       "method": "Security operations center line",
+       "contact": "(555) 010-500",
+       "mon": "Always (24/7)",
+       "by": "SOC supervisor"
+      },
+      {
+       "rung": "Alternate",
+       "method": "SOC backup line (other carrier)",
+       "contact": "(555) 010-501",
+       "mon": "Always (24/7)",
+       "by": "SOC supervisor"
+      },
+      {
+       "rung": "Contingency",
+       "method": "Iridium satellite phone",
+       "contact": "+8816 555 0500",
+       "mon": "Always (24/7)",
+       "by": "Duty manager"
+      },
+      {
+       "rung": "Emergency",
+       "method": "Liaison seat at the government EOC",
+       "contact": "Private-sector desk, EOC",
+       "mon": "Always (24/7)",
+       "by": "Company liaison"
+      }
+     ],
+     "locs": [
+      {
+       "name": "Example Distribution Center",
+       "addr": "100 Example Way, Example City",
+       "contact": "(555) 010-300",
+       "notes": "Knox box at main gate. Ammonia refrigeration in building B."
+      }
+     ]
+    }
+   ],
+   "fns": [
+    {
+     "id": "dis",
+     "name": "Responders and partners reach dispatch",
+     "type": "voice",
+     "on": true,
+     "pri": 1,
+     "rto": "Immediate"
+    },
+    {
+     "id": "eoc",
+     "name": "Partners reach the EOC",
+     "type": "voice",
+     "on": true,
+     "pri": 1,
+     "rto": "2 hours"
+    },
+    {
+     "id": "cal",
+     "name": "Duty-officer call-out reaches staff",
+     "type": "any",
+     "on": true,
+     "pri": 1,
+     "rto": "1 hour"
+    },
+    {
+     "id": "sit",
+     "name": "Partners exchange information with us",
+     "type": "data",
+     "on": true,
+     "pri": 2,
+     "rto": "4 hours"
+    },
+    {
+     "id": "wrn",
+     "name": "Public alerts & warnings",
+     "type": "alert",
+     "on": true,
+     "pri": 1,
+     "rto": "30 minutes"
+    },
+    {
+     "id": "int",
+     "name": "Neighboring agencies reach us",
+     "type": "voice",
+     "on": true,
+     "pri": 2,
+     "rto": "4 hours"
+    }
+   ],
+   "inv": {
+    "firstnet": true,
+    "vz": true,
+    "tmo": true,
+    "b4ps": true,
+    "g_lmr": true,
+    "g_slmr": true,
+    "g_conv": true,
+    "g_wan": true,
+    "g_isp": true,
+    "g_mw": true,
+    "starlink": true,
+    "g_geo": true,
+    "satphone": true,
+    "inreach": true,
+    "shares": true,
+    "hf": true,
+    "rptr": true,
+    "mesh": true,
+    "runner": true,
+    "g_ipaws": true,
+    "g_mass": true,
+    "g_siren": true,
+    "g_nwr": true,
+    "g_door": true
+   },
+   "custom": [],
+   "alts": [
+    {
+     "id": "vz",
+     "contact": "(555) 010-275",
+     "note": "Spare method"
+    },
+    {
+     "id": "tmo",
+     "contact": "(555) 010-282",
+     "note": "Spare method"
+    },
+    {
+     "id": "b4ps",
+     "contact": "duty27@example.org",
+     "note": "Spare method"
+    },
+    {
+     "id": "g_isp",
+     "contact": "duty28@example.org",
+     "note": "Spare method"
+    }
+   ],
+   "manual": {},
+   "rate": {},
+   "contact": {
+    "dis": {
+     "g_lmr": "Talkgroup EXAMPLE-1",
+     "firstnet": "(555) 010-114",
+     "g_conv": "Talkgroup EXAMPLE-3",
+     "runner": "Rally point EXAMPLE-4"
+    },
+    "eoc": {
+     "g_lmr": "Talkgroup EXAMPLE-5",
+     "firstnet": "(555) 010-142",
+     "g_conv": "Talkgroup EXAMPLE-7",
+     "runner": "Rally point EXAMPLE-8"
+    },
+    "cal": {
+     "g_lmr": "Talkgroup EXAMPLE-9",
+     "firstnet": "(555) 010-170",
+     "g_conv": "Talkgroup EXAMPLE-11",
+     "runner": "Rally point EXAMPLE-12"
+    },
+    "sit": {
+     "firstnet": "(555) 010-191",
+     "g_wan": "duty14@example.org",
+     "inreach": "+8816 555 0115",
+     "runner": "Rally point EXAMPLE-16"
+    },
+    "wrn": {
+     "g_ipaws": "duty17@example.org",
+     "g_siren": "EXAMPLE contact 18",
+     "g_nwr": "EXAMPLE contact 19",
+     "g_door": "Rally point EXAMPLE-20"
+    },
+    "int": {
+     "g_lmr": "Talkgroup EXAMPLE-21",
+     "firstnet": "(555) 010-254",
+     "g_conv": "Talkgroup EXAMPLE-23",
+     "runner": "Rally point EXAMPLE-24"
+    }
+   },
+   "owner": {
+    "dis": {
+     "g_lmr": "Watch supervisor",
+     "firstnet": "Duty officer",
+     "g_conv": "COMU",
+     "runner": "On-call comms lead"
+    },
+    "eoc": {
+     "g_lmr": "Watch supervisor",
+     "firstnet": "Duty officer",
+     "g_conv": "COMU",
+     "runner": "On-call comms lead"
+    },
+    "cal": {
+     "g_lmr": "Watch supervisor",
+     "firstnet": "Duty officer",
+     "g_conv": "COMU",
+     "runner": "On-call comms lead"
+    },
+    "sit": {
+     "firstnet": "Watch supervisor",
+     "g_wan": "Duty officer",
+     "inreach": "COMU",
+     "runner": "On-call comms lead"
+    },
+    "wrn": {
+     "g_ipaws": "Watch supervisor",
+     "g_siren": "Duty officer",
+     "g_nwr": "COMU",
+     "g_door": "On-call comms lead"
+    },
+    "int": {
+     "g_lmr": "Watch supervisor",
+     "firstnet": "Duty officer",
+     "g_conv": "COMU",
+     "runner": "On-call comms lead"
+    }
+   },
+   "mode": {},
+   "mon": {
+    "dis": {
+     "g_lmr": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "g_conv": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "eoc": {
+     "g_lmr": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "g_conv": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "cal": {
+     "g_lmr": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "g_conv": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "sit": {
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "g_wan": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "inreach": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "wrn": {
+     "g_ipaws": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "g_siren": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "g_nwr": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "g_door": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    },
+    "int": {
+     "g_lmr": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "firstnet": {
+      "m": "always",
+      "t": [],
+      "rd": "",
+      "sched": ""
+     },
+     "g_conv": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     },
+     "runner": {
+      "m": "trig",
+      "t": [
+       "nocontact",
+       "eoc"
+      ],
+      "rd": "15 minutes",
+      "sched": ""
+     }
+    }
+   },
+   "tested": {
+    "dis": {
+     "g_lmr": "2026-11-25",
+     "firstnet": "2026-11-25",
+     "g_conv": "2026-11-25",
+     "runner": "2026-11-25"
+    },
+    "eoc": {
+     "g_lmr": "2026-11-25",
+     "firstnet": "2026-11-25",
+     "g_conv": "2026-11-25",
+     "runner": "2026-11-25"
+    },
+    "cal": {
+     "g_lmr": "2026-11-25",
+     "firstnet": "2026-11-25",
+     "g_conv": "2026-11-25",
+     "runner": "2026-11-25"
+    },
+    "sit": {
+     "firstnet": "2026-11-25",
+     "g_wan": "2026-11-25",
+     "inreach": "2026-11-25",
+     "runner": "2026-11-25"
+    },
+    "wrn": {
+     "g_ipaws": "2026-11-25",
+     "g_siren": "2026-11-25",
+     "g_nwr": "2026-11-25",
+     "g_door": "2026-11-25"
+    },
+    "int": {
+     "g_lmr": "2026-11-25",
+     "firstnet": "2026-11-25",
+     "g_conv": "2026-11-25",
+     "runner": "2026-11-25"
+    }
+   },
+   "cad": {},
+   "trig": {},
+   "attest": {
+    "acc": true,
+    "suit": true
+   },
+   "tab": "dis"
+  }
+ }
+}

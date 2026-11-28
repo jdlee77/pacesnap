@@ -1,0 +1,21 @@
+/* D group: what can be checked without a browser. Focus, contrast and print are checked with Playwright and axe-core. */
+const app=(o={})=>boot({store:{'pace-snap-onb':'1'},...o});
+test('D2: errors stay until closed; normal messages fade',()=>{const a=app();a.run(`loadFromText('not json')`);
+ assert.ok(a.els.toast.classList.contains('err'));assert.ok(a.els.toast.innerHTML.includes('toastClose'));const pending=a.timers.length;a.flush();assert.ok(a.els.toast.classList.contains('show'),'error faded');
+ a.click({act:'toastClose'});assert.ok(!a.els.toast.classList.contains('show'));a.run(`toast('hi')`);assert.ok(!a.els.toast.classList.contains('err'));a.flush();assert.ok(!a.els.toast.classList.contains('show'))});
+test('D2: tier and reason pickers are pressed buttons, not a half-built tab list',()=>{const a=app();a.run('loadSample()');const h=a.html('head')+a.html('plan');
+ assert.ok(!h.includes('role="tab"'));assert.ok(h.includes('data-act="tier" data-id="personal" aria-pressed="true"'));assert.ok(/data-act="tab"[^>]*aria-pressed="true"/.test(h))});
+test('D2: scrolling tables are focusable regions; header cells are named; progress bar is labelled',()=>{const a=app();a.run(`TIER='agency';loadState();loadSample()`);
+ assert.ok(a.html('matrix').includes('class="tw" tabindex="0" role="region"'));assert.ok(a.html('partners').includes('<span class="sr">Rung</span>'));
+ a.run('onbOpen()');assert.ok(a.html('onbC').includes('aria-label="Setup progress"'))});
+test('D3: the header has a compact drill count for phones',()=>{const a=app();a.run('loadSample()');assert.match(a.html('status'),/class="vcount"[^>]*>\d+\/\d+ drills/)});
+test('D4: the theme choice is applied and remembered on this device',()=>{const a=app();a.run(`CHG.theme({value:'dark'})`);assert.equal(a.store['pace-snap-theme'],'dark');
+ assert.equal(a.run('document.documentElement.dataset.theme'),'dark');const b=boot({store:a.store});assert.equal(b.run('document.documentElement.dataset.theme'),'dark');assert.ok(b.html('head').includes('<option value="dark" selected'));
+ b.run(`CHG.theme({value:'system'})`);assert.equal(b.run('document.documentElement.dataset.theme'),undefined)});
+test('D6: Finish starts the next visit at step 1; Save and exit resumes',()=>{const a=app();a.run('onbOpen();ONB=10;ACT.onbClose({fin:"1"})');assert.equal(a.store['pace-snap-onb-step'],'0');
+ a.run('onbOpen();ONB=6;ACT.onbClose({})');assert.equal(a.store['pace-snap-onb-step'],'6')});
+test('D6: jumping ahead stops at the first unfinished step',()=>{const a=app();a.run(`onbOpen();ONB=1;S.inv=dict();wzGo(9)`);assert.equal(a.run('ONB'),3);assert.ok(a.els.toast.textContent.includes('Add at least one method'))});
+test('D6: opening guided setup from another tier says it switched to Personal',()=>{const a=app();a.run(`ACT.tier({id:'agency'});onbOpen()`);assert.equal(a.run('TIER'),'personal');assert.ok(a.els.toast.textContent.includes('Personal tier'))});
+test('D7: function names are wrapping text areas, and there are section links',()=>{const a=app();const h=a.html('fns');assert.ok(h.includes('<textarea id="fname-0" class="fname"'));
+ const n=a.html('head');for(const id of ['s-fns','s-kit','s-plan','s-drill','s-ready'])assert.ok(n.includes(`href="#${id}"`)&&(a.html(id.slice(2))||'').length>=0)});
+test('D9: no real-looking personal name in placeholders',()=>{const a=app();assert.ok(!a.html('head').includes('Jon Lee'))});

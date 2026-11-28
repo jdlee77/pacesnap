@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # Fails if a cached file changed without a new sw.js VERSION, or if the app loads a file the service worker
+      # does not cache. Fix locally with: node scripts/sw-version.mjs --write
+      - name: Service worker cache version
+        run: node scripts/sw-version.mjs --check
+
+      # tests/ ships its own runner (tests/run.js: a global test() with a vm-based harness, no browser). Use it when
+      # present; otherwise run standard node:test files. Node 22's --test does not accept a bare directory, so it
+      # gets a glob, which also keeps helpers (harness, fixtures) from running as tests.
+      - name: Unit tests
+        if: hashFiles('tests/**') != ''
+        run: |
+          if [ -f tests/run.js ]; then
+            node tests/run.js
+          else
+            node --test "tests/**/*.test.{js,mjs,cjs}"
+          fi
