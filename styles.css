@@ -235,3 +235,14 @@ textarea{width:100%;min-height:150px;font-family:var(--f-mono);font-size:12px;ba
 .lad .lvl{flex:none}
 .pickt{display:flex;flex-wrap:wrap;gap:8px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* Utility classes that replace inline style="" attributes, which the Content-Security-Policy (style-src 'self') blocks.
+   !important keeps the precedence the inline styles had. */
+.dc{display:contents!important}
+.g4{gap:4px!important}.g6{gap:6px!important}.g8{gap:8px!important}.g10{gap:10px!important}
+.aend{align-items:flex-end!important}.jsb{justify-content:space-between!important}
+.mt4{margin-top:4px!important}.mt6{margin-top:6px!important}.mb4{margin-bottom:4px!important}
+.fs125{font-size:12.5px!important}.fs13{font-size:13px!important}
+.fx1{flex:1!important}.fx200{flex:1 1 200px!important}.fx220{flex:1 1 220px!important}.fx240{flex:1 1 240px!important}
+.minw0{min-width:0!important}.minw200{min-width:200px!important}.mw240{max-width:240px!important}
+.brand .st .bar1{height:8px;background:var(--lvl-e)}.brand .st .bar2{height:12px;background:var(--lvl-c)}
+.brand .st .bar3{height:16px;background:var(--lvl-a)}.brand .st .bar4{height:20px;background:var(--lvl-p)}

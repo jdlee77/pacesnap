@@ -2,26 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PACE Snap</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="bar"><div class="wrap">
-  <div class="brand"><span class="st"><i style="height:8px;background:var(--lvl-e)"></i><i style="height:12px;background:var(--lvl-c)"></i><i style="height:16px;background:var(--lvl-a)"></i><i style="height:20px;background:var(--lvl-p)"></i></span>PACE Snap <span class="tn" id="tierName"></span></div>
+  <div class="brand"><span class="st"><i class="bar1"></i><i class="bar2"></i><i class="bar3"></i><i class="bar4"></i></span>PACE Snap <span class="tn" id="tierName"></span></div>
   <div class="verdict" id="status"></div>
   <button type="button" class="btn pri sm" data-act="pdf">Download shared plan</button>
 </div></header>
 
 <main><div class="wrap">
-  <div id="head" style="display:contents"></div>
-  <div id="fns" style="display:contents"></div>
-  <div id="kit" style="display:contents"></div>
-  <div id="plan" style="display:contents"></div>
-  <div id="matrix" style="display:contents"></div>
-  <div id="drill" style="display:contents"></div>
-  <div id="ready" style="display:contents"></div>
-  <div id="partners" style="display:contents"></div>
+  <div id="head" class="dc"></div>
+  <div id="fns" class="dc"></div>
+  <div id="kit" class="dc"></div>
+  <div id="plan" class="dc"></div>
+  <div id="matrix" class="dc"></div>
+  <div id="drill" class="dc"></div>
+  <div id="ready" class="dc"></div>
+  <div id="partners" class="dc"></div>
 </div></main>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="loadfile" accept=".json,application/json" hidden>

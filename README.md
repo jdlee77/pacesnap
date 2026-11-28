@@ -49,7 +49,7 @@ Extra carriers and spare methods go under **Backup methods**, so the ladders sta
 
 ## Privacy
 
-Everything is stored in your browser's local storage. There is no server and no analytics. Exports can contain contact details, so share them with care. The CSV omits contact numbers, names and reach-out points by default.
+Everything is stored in your browser's local storage. There is no server and no analytics. The page loads everything from its own folder, and a strict Content-Security-Policy stops it from loading scripts or sending data anywhere else. Exports can contain contact details, so share them with care. The CSV omits contact numbers, names and reach-out points by default.
 
 ## Run it locally
 
