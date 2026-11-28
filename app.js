@@ -1251,7 +1251,11 @@ window.addEventListener('storage',e=>{if(e.key!==planKey(TIER)||RECOVER===TIER)r
  try{S=e.newValue?cleanPlan(TIER,JSON.parse(e.newValue)):fresh();KNOWNREV=storedRev(TIER);LASTSAVED=bodyOf(S);BAD=null;render();toast('Updated from another tab')}catch(err){block()}});
 /* Theme (D4): match the device (default), or force light or dark; remembered per device. */
 let THEME='system';
-function applyTheme(v){THEME=v==='light'||v==='dark'?v:'system';const r=document.documentElement;if(r&&r.dataset){if(THEME==='system')delete r.dataset.theme;else r.dataset.theme=THEME}}
+/* Header colour per theme (the --panel colour), used for the browser and installed-app title bar. index.html has one
+   theme-color meta per colour scheme; a chosen theme sets both, Match device restores each to its own scheme. */
+const THEME_BAR={light:'#FFFFFF',dark:'#142027'};
+function applyTheme(v){THEME=v==='light'||v==='dark'?v:'system';const r=document.documentElement;if(r&&r.dataset){if(THEME==='system')delete r.dataset.theme;else r.dataset.theme=THEME}
+ for(const m of document.querySelectorAll?document.querySelectorAll('meta[name="theme-color"]'):[]){const own=/dark/.test(m.getAttribute('media')||'')?'dark':'light';m.setAttribute('content',THEME_BAR[THEME==='system'?own:THEME])}}
 try{applyTheme(localStorage.getItem('pace-snap-theme'))}catch(e){}
 loadState();render();
 let seen=false;try{seen=!!localStorage.getItem('pace-snap-onb')}catch(e){}if(!seen)onbOpen();
