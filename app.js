@@ -271,6 +271,8 @@ const save=()=>{if(RECOVER===TIER)return;if(LASTTIER!==TIER&&persist('pace-snap-
  const body=bodyOf(S);if(body===LASTSAVED&&sr<=KNOWNREV)return;
  S.rev=Math.max(0,sr)+1;if(persist(planKey(TIER),JSON.stringify(S))){LASTSAVED=body;KNOWNREV=S.rev}};
 const $=id=>document.getElementById(id);
+/* The user's local calendar date as YYYY-MM-DD (toISOString() gives the UTC date, a day ahead on US evenings). */
+const localDate=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allAssets=()=>ASSETS.concat(S.custom);
 /* id -> asset lookup, rebuilt when the tier's list or the custom items change (custom ids never clash with built-ins). */
@@ -326,7 +328,10 @@ function computeAuto(type){const inv=invList().filter(a=>suits(a,type)).map(a=>(
 const autoKey=()=>TIER+'|'+[...new Set(activeFns().map(f=>f.type||'any'))].sort().join(',')+'|'+invList().map(a=>[a.id,effR(a).join(''),a.path.join('+'),(a.cond||[]).join('+'),bw(a),a.u||''].join(':')).sort().join(';');
 function computeAutos(){const k=autoKey();if(k===AUTOKEY)return;AUTOKEY=k;AUTOS={};new Set(S.fns.filter(f=>f.on).map(f=>f.type||'any')).forEach(t=>AUTOS[t]=computeAuto(t))}
 const autoOf=fid=>AUTOS[fnType(fid)]||(AUTOS[fnType(fid)]=computeAuto(fnType(fid)));
-const ladderIds=fid=>S.manual[fid]||[0,1,2,3].map(i=>autoOf(fid).ids[i]||'');
+/* A customized ladder only shows rungs whose asset is still in the kit. */
+const ladderIds=fid=>S.manual[fid]?S.manual[fid].map(id=>id&&S.inv[id]?id:''):[0,1,2,3].map(i=>autoOf(fid).ids[i]||'');
+/* Taking an item out of the kit also empties its rungs on customized ladders. */
+const dropFromLadders=id=>{for(const f of Object.keys(S.manual))S.manual[f]=S.manual[f].map(x=>x===id?'':x)};
 const rungsOf=(ids,f)=>ids.map(id=>{const A=id?asset(id):null;return{a:id,r:A?effR(A):[2,2,2,2],mon:A?(f?monEff(f,id):monDefault(A)):undefined}});
 const clashes=ids=>{const out=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){const A=ids[i]&&asset(ids[i]),B=ids[j]&&asset(ids[j]);if(!A||!B)continue;
  const sh=A.id===B.id?['same asset']:A.path.filter(p=>B.path.includes(p)).map(p=>PATHS[p]);if(sh.length)out.push({i,j,sh})}return out};
@@ -360,6 +365,8 @@ function gapAdvice(ids,type,f){const R=rungsOf(ids,f);const lost=SCEN.filter(s=>
  const sug=ASSETS.filter(a=>!S.inv[a.id]&&suits(a,type)&&!a.path.some(p=>paths.has(p))&&lost.every(s=>drillRungs([{a:a.id,r:[...a.r],mon:monDefault(a)}],s,true).ok))
   .sort((x,y)=>y.r.reduce((t,v)=>t+v,0)-x.r.reduce((t,v)=>t+v,0)).slice(0,3).map(a=>a.name);
  return{lost:lost.map(s=>s.name),sug}}
+/* gapAdvice() as HTML: the drills a ladder still loses, and up to three kit additions that would close them all. */
+const gapText=g=>g?`This ladder is still lost in: <b>${esc(g.lost.join(', '))}</b>.${g.sug.length?` Adding any one of these would close it: ${esc(g.sug.join(', '))}.`:''}`:'';
 function gates(){return memo('gates',gates0)}
 function gates0(){const Fs=activeFns(),V=Fs.map(f=>view(f.id));const has=Fs.length>0&&invList().length>0;const full=has&&V.every(v=>filled(v.ids)===4);
  const need=fn=>{let m=0;V.forEach(v=>v.rows.forEach(r=>{if(r.A&&!fn(r))m++}));return m};
@@ -459,7 +466,7 @@ function renderPlan(){const t=T();
   ${r.i<3?`<div class="trig"><span class="arrow"><span class="lvl sm ${r.l.c}">${r.l.k}</span>→<span class="lvl sm ${LEVELS[r.i+1].c}">${LEVELS[r.i+1].k}</span> Callers try ${LEVELS[r.i+1].name} if…</span>
    <input type="text" id="tr-${esc(f)}-${r.i}" data-bind="trig.${esc(f)}.${r.i}" value="${esc(r.trig)}" aria-label="Trigger from ${r.l.name}">
    ${r.A?`<label class="fld mw240">Test ${esc(r.A.name)}<select id="t-${esc(f)}-${r.i}" data-chg="cad" data-id="${esc(r.id)}" data-i="${r.i}">${Object.keys(CAD).map(k=>`<option value="${k}" ${r.cad===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></label>`:''}</div>`:''}`}).join('')}</div>
- ${gap?`<div class="flag bad">This ladder is still lost in: <b>${esc(gap.lost.join(', '))}</b>.${gap.sug.length?` Adding any one of these would close it: ${esc(gap.sug.join(', '))}.`:''}</div>`:'<div class="flag good">This ladder holds in every drill.</div>'}
+ ${gap?`<div class="flag bad">${gapText(gap)}</div>`:'<div class="flag good">This ladder holds in every drill.</div>'}
  </section>${altsHTML()}`}
 const altList=()=>{S.alts=S.alts||[];return S.alts.filter(x=>S.inv[x.id]&&asset(x.id))};
 const altLine=x=>`${asset(x.id).name}${x.contact?` (${x.contact})`:''}${x.note?` - ${x.note}`:''}`;
@@ -507,10 +514,10 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  <div class="ready ${ready?'yes':'no'}"><span class="big">${G.filter(g=>g.ok).length}/${G.length}</span><div class="fx1 minw200"><b>${ready?'Ready for testing':'Not ready for testing yet'}</b><p class="muted">${ready?'Run the first test below with your far end, then share the PDF.':'Each open gate below says what is missing. A PDF exported now is marked Draft.'}</p></div><button type="button" class="btn pri" data-act="pdf">Download shared plan</button></div>
  <div class="gates">${G.map(g=>`<div class="gate"><span class="st ${g.ok?'ok':'no'}">${g.ok?'PASS':'OPEN'}</span><div><b>${esc(g.k)}</b><small>${esc(g.d)}</small>${!g.ok&&g.miss&&!g.att?`<div class="miss">${esc(g.miss)}</div>`:''}${g.att?`<label class="row g6 mt6 fs13"><input type="checkbox" id="att-${g.att}" data-act="attest" data-k="${g.att}" ${S.attest[g.att]?'checked':''}> I've confirmed this</label>${!g.ok&&S.attest[g.att]&&g.miss?`<div class="miss">${esc(g.miss)}</div>`:''}`:''}</div></div>`).join('')}</div></section>
  <section class="card"><h3>First tests</h3><p class="muted">Dated from today by each rung's cadence. A test means a real two-way exchange with your far end, not a signal check.</p>
- <div class="tw"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${t.d.toISOString().slice(0,10)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
+ <div class="tw"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
  <section class="card"><h3>Share</h3><p class="muted">The <b>shared plan</b> is the one to give to others: how to reach you and when you are listening. The <b>planning report</b> adds the drills, gates, and reasoning for your own files.</p>
  <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button></div>
- <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include contact details in the CSV (numbers, frequencies, call signs, names, reach-out points). Leave off when compiling plans across organizations.</label>
+ <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include names and contact details in the CSV: plan name and area, numbers, frequencies, call signs, owners, reach-out points, modes, schedules, triggers, test dates and notes. Leave off when compiling plans across organizations.</label>
  <textarea id="out" readonly aria-label="Plan as plain text">${esc(planText())}</textarea></section>`}
 function render(){if(BAD&&BAD.tier===TIER)return showRecovery(BAD.err);
  try{RECOVER=null;curTab();computeAutos();frame(()=>{renderHead();renderFns();renderStatus();renderKit();renderPlan();renderMatrix();renderDrill();renderReady();renderPartners()});save()}
@@ -530,7 +537,7 @@ function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecov
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2200)}
 
 /* ================= export ================= */
-function planText(){const Fs=activeFns();let t=`HOW TO REACH ${S.who||'(name)'} (${T().label} PACE plan)\n${T().baseL}: ${S.base||'(not set)'}${T().owner?'\nPrepared by: '+(S.by||'(not set)'):''}\nUpdated ${new Date().toISOString().slice(0,10)}\nTry the methods in order, P to E.\n`;
+function planText(){const Fs=activeFns();let t=`HOW TO REACH ${S.who||'(name)'} (${T().label} PACE plan)\n${T().baseL}: ${S.base||'(not set)'}${T().owner?'\nPrepared by: '+(S.by||'(not set)'):''}\nUpdated ${localDate()}\nTry the methods in order, P to E.\n`;
  Fs.forEach(f=>{t+=`\n== ${f.name} (${fnSub(f)}) ==\n`;if(T().ro)t+=`Reach-out outside impact area: ${f.ro||'(not set)'}\n`;
   view(f.id).rows.forEach(r=>{t+=`${r.l.k} ${r.A?r.A.name:'(empty)'} | ${r.contact||'(add contact)'} | ${r.mode||'-'} | ${r.A?monShort(r.mon):''}${T().owner?' | answered by '+(r.owner||'-'):''}${r.tested?' | tested '+r.tested:''}\n`;
    if(r.i<3)t+=`   try ${LEVELS[r.i+1].name} if: ${r.trig}\n`})});
@@ -547,7 +554,7 @@ function buildPDF(){
  const W=612,H=792,M=40,CW=W-2*M;const t=T();
  const C={ink:[18,33,42],muted:[85,102,110],line:[200,210,212],accent:[14,106,130],white:[255,255,255],good:[47,125,58],goodBg:[229,243,230],bad:[180,46,46],badBg:[252,232,230],warn:[168,101,0],lv:[[60,140,62],[217,180,0],[224,122,31],[199,59,59]]};
  const Fs=activeFns(),G=gates(),ready=G.every(g=>g.ok),sm=summary();
- const who=pdfSafe(S.who||t.label),today=new Date().toISOString().slice(0,10);
+ const who=pdfSafe(S.who||t.label),today=localDate();
  const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+10,bottom:56},styles:{font:'helvetica',fontSize:8.5,cellPadding:5,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5},alternateRowStyles:{fillColor:[250,251,251]}};
  let y;const ensure=n=>{if(y+n>H-70){doc.addPage();y=M+10}};
  const section=(ti,sub)=>{ensure(60);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...C.ink);doc.text(pdfSafe(ti).toUpperCase(),M,y);
@@ -606,7 +613,7 @@ function buildPDF(){
    doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(r.l.k,M+14,y+17,{align:'center'});doc.text(pdfSafe(r.A.name),M+28,y+17);let yy=y+30;doc.setFont('helvetica','normal');doc.setFontSize(8);
    body.forEach((lines,k)=>{doc.setTextColor(...(k===0?C.ink:C.muted));doc.text(lines,M+28,yy);yy+=lines.length*10});y+=h+6})});
  const tests=schedule();doc.addPage();y=M+10;section('Test schedule','First tests dated from '+today);
- doc.autoTable({...base,startY:y,head:[['Due','Rung','Function','Test','Cadence','Done']],body:tests.map(x=>[x.d.toISOString().slice(0,10),x.r.l.k,pdfSafe(x.f.name),`${pdfSafe(x.r.A.name)} on ${pdfSafe(x.r.contact||'(contact)')}${t.owner?' by '+pdfSafe(x.r.owner||'(owner)'):''}. Confirm two-way.`,x.r.cad,'']),
+ doc.autoTable({...base,startY:y,head:[['Due','Rung','Function','Test','Cadence','Done']],body:tests.map(x=>[localDate(x.d),x.r.l.k,pdfSafe(x.f.name),`${pdfSafe(x.r.A.name)} on ${pdfSafe(x.r.contact||'(contact)')}${t.owner?' by '+pdfSafe(x.r.owner||'(owner)'):''}. Confirm two-way.`,x.r.cad,'']),
   columnStyles:{0:{cellWidth:62,font:'courier'},1:{cellWidth:30,halign:'center',fontStyle:'bold'},2:{cellWidth:110},4:{cellWidth:56},5:{cellWidth:40}},
   didParseCell:d=>{if(d.section==='body'&&d.column.index===1)d.cell.styles.fillColor=C.lv[tests[d.row.index].r.i]}});
  after(30);ensure(130);section('Review and sign-off');
@@ -624,7 +631,7 @@ function buildSharedPDF(into){
  const W=612,H=792,M=40,CW=W-2*M;const t=T();
  const C={ink:[18,33,42],muted:[85,102,110],line:[200,210,212],accent:[14,106,130],white:[255,255,255],good:[47,125,58],bad:[180,46,46],warn:[168,101,0],panel:[243,246,246],lv:[[60,140,62],[217,180,0],[224,122,31],[199,59,59]]};
  const Fs=activeFns(),G=gates(),ready=G.every(g=>g.ok);
- const who=pdfSafe(S.who||t.label),today=new Date().toISOString().slice(0,10);
+ const who=pdfSafe(S.who||t.label),today=localDate();
  const base={theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:M+10,bottom:56},styles:{font:'helvetica',fontSize:8.5,cellPadding:5,textColor:C.ink,lineColor:C.line,lineWidth:.5,valign:'middle',overflow:'linebreak'},headStyles:{fillColor:C.ink,textColor:C.white,fontStyle:'bold',fontSize:7.5},alternateRowStyles:{fillColor:[250,251,251]}};
  let y;const ensure=n=>{if(y+n>H-70){doc.addPage();y=M+10}};
  const heading=(ti,sub)=>{ensure(70);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(...C.ink);doc.text(pdfSafe(ti),M,y,{maxWidth:CW-130});
@@ -670,7 +677,7 @@ function buildSharedPDF(into){
 async function exportPDF(btn,kind){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
  try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
  try{if(!invList().length||!activeFns().length)throw new Error('Pick your kit and functions first');const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=(S.who||T().label).replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'');
-  doc.save(`${kind==='full'?'PACE-Planning-Report-'+T().label:'How-to-Reach'}-${nm}-${new Date().toISOString().slice(0,10)}.pdf`);toast('PDF downloaded')}
+  doc.save(`${kind==='full'?'PACE-Planning-Report-'+T().label:'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded')}
  catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
@@ -682,7 +689,7 @@ async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disab
    if(!invList().length||!activeFns().length)continue;doc=frame(()=>buildSharedPDF(doc));n++}}
  catch(e){console.error(e);toast('PDF export failed: '+e.message);doc=null}
  finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK;render()}
- if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${new Date().toISOString().slice(0,10)}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF`)}
+ if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${localDate()}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF`)}
  else if(!n)toast('No plans to export yet. Build at least one first.');
  const b2=btn&&document.getElementById(btn.id);if(b2){b2.disabled=false}}
 /* ================= private-sector partners =================
@@ -695,7 +702,7 @@ const PP_COLS=['schema','exported','review_by','status','organization','plan_lev
 const PP_RUNGS=['Primary','Alternate','Contingency','Emergency'];
 const ppOn=()=>PP_TIERS.has(TIER);
 const ppList=()=>{S.partners=S.partners||[];return S.partners};
-const ppToday=()=>new Date().toISOString().slice(0,10);
+const ppToday=()=>localDate();
 const ppOverdue=p=>!!p.review&&/^\d{4}-\d{2}-\d{2}$/.test(p.review)&&p.review<ppToday();
 const ppKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 /* RFC 4180 CSV: quoted fields, doubled quotes, CR/LF line ends, optional BOM. */
@@ -839,7 +846,7 @@ function wzBody(){const T_=T();
   <label class="fld">Reason<select data-w="tab">${Fs.map(x=>`<option value="${esc(x.id)}" ${x.id===f?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
   <div class="wzlad">${v.rows.map(r=>{const why=r.A?rationale(v.ids,r.i,f):null;return `<div class="wzcard"><div class="row g10"><span class="lvl ${r.l.c}">${r.l.k}</span><b>${r.l.name}</b><select data-w="swap" data-i="${r.i}" class="fx1 minw0" aria-label="${r.l.name} method"><option value="">(empty)</option>${invList().map(a=>`<option value="${esc(a.id)}" ${a.id===r.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
    ${r.A?`<div class="row g4">${pathChips(r.A)}</div><div class="muted fs125">${esc(why[1])} ${esc(why[2])}</div>`:'<div class="muted">Nothing here yet. Add a method on a new path to fill it.</div>'}</div>`}).join('')}</div>
-  ${v.cl.length?`<div class="flag bad">Shared failure point: ${v.cl.map(c=>`${LEVELS[c.i].name} and ${LEVELS[c.j].name} both depend on ${esc(c.sh.join(', '))}`).join('; ')}. One failure takes out both.</div>`:filled(v.ids)===4?'<div class="flag good">Four rungs, four separate paths.</div>':`<div class="flag bad">${gapAdvice(v.ids,fo.type||'any',f)||'Fill every rung.'}</div>`}
+  ${v.cl.length?`<div class="flag bad">Shared failure point: ${v.cl.map(c=>`${LEVELS[c.i].name} and ${LEVELS[c.j].name} both depend on ${esc(c.sh.join(', '))}`).join('; ')}. One failure takes out both.</div>`:filled(v.ids)===4?'<div class="flag good">Four rungs, four separate paths.</div>':`<div class="flag bad">${gapText(gapAdvice(v.ids,fo.type||'any',f))||'Fill every rung.'}</div>`}
   <div class="row g8">${S.manual[f]?'<button type="button" class="btn sm" data-act="wzAuto">Rebuild this ladder automatically</button>':'<span class="muted">Auto-built from your kit</span>'}</div>
   ${wzTip('The ladder is only as good as its weakest shared dependency. If two rungs fail together, they are one rung.')}`}
  case 6:{const U=wzUsed();if(!U.length)return '<div class="flag bad">Your ladders are empty. Go back to build them.</div>';
@@ -959,7 +966,7 @@ function cleanPlan(k,p){if(!own(TIERS,k))throw new Error('Unknown tier');if(!isO
  return o}
 function saveFile(){save();const plans={};
  Object.keys(TIERS).forEach(k=>{if(k===TIER){plans[k]=S;return}try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)plans[k]=cleanPlan(k,JSON.parse(r))}catch(e){}});
- dl(`PACE-Snap-Save-${slug(S.who)}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:'pace-snap',version:PLAN_V,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
+ dl(`PACE-Snap-Save-${slug(S.who)}-${localDate()}.json`,JSON.stringify({app:'pace-snap',version:PLAN_V,saved:new Date().toISOString(),tier:TIER,plans},null,1),'application/json');toast('Progress saved to a file')}
 function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('That file is not a PACE Snap save')}
  if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toast('That file is not a PACE Snap save');
  if(typeof o.version==='number'&&o.version>PLAN_V)return toast('This file is from a newer version of PACE Snap. Reload the page to update, then try again.');
@@ -974,13 +981,20 @@ function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;try{TIER=k;S=p;SC
 /* Spreadsheet formula guard (OWASP): prefix ' to every cell that starts with = + - @ TAB or CR, phone numbers included,
    so Excel never evaluates one (it would turn +1-503-555-0123 into -1180). The partner importer removes it again (unguard). */
 function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
-function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G.every(g=>g.ok),now=new Date().toISOString().slice(0,10);
+/* The file name carries the plan name only when the CSV does. */
+const csvName=inc=>`PACE-Snap-${slug(T().label)}-${inc?slug(S.who)+'-':''}${localDate()}.csv`;
+function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G.every(g=>g.ok),now=localDate();
  const H=['schema','exported','tier','plan_name','jurisdiction_or_region','prepared_by','plan_ready','gates_passed','gates_total','function','function_type','priority_tier','rto','reach_out_point','rung','asset','failure_paths','mode','monitoring','monitor_triggers','ready_within','schedule','last_tested','test_cadence','step_down_trigger','contact','answered_by','note'];
- const base=[ 'pace-snap-csv-1',now,t.label,S.who,S.base,inc?S.by:'',ready?'yes':'no',ok,G.length];
+ /* Without contact details (the default, for compiling plans across organizations) the CSV keeps only the plan's
+    structure: no plan name or area, no contacts, owners or reach-out points, and no free text a person typed
+    (modes, schedules, step-down triggers, test dates, notes, renamed functions or custom item names). */
+ const W='(withheld)',defName=f=>{const d=t.fns.find(x=>x.id===f.id);return d&&d.name===f.name},
+  fnName=(f,i)=>inc||defName(f)?f.name:'Custom function '+(i+1),aName=a=>inc||!S.custom.some(c=>c.id===a.id)?a.name:'Custom item';
+ const base=[ 'pace-snap-csv-1',now,t.label,inc?S.who:W,inc?S.base:W,inc?S.by:'',ready?'yes':'no',ok,G.length];
  const rows=[H];
- activeFns().forEach(f=>{const v=view(f.id);v.rows.forEach(r=>{const m=r.mon,a=r.A;
-  rows.push([...base,f.name,TYPES[f.type||'any'],t.fnx?f.pri:'',t.fnx?(f.rto||''):'',inc&&t.ro?(f.ro||''):'',r.l.name,a?a.name:'',a?a.path.map(p=>PATHS[p]).join(' + '):'',a?r.mode:'',a?MONLAB[m.m]:'',a&&m.m==='trig'?(m.t||[]).map(e=>EVN[e]).filter(Boolean).join(' | '):'',a&&m.m==='trig'?(m.rd||''):'',a&&m.m==='sched'?(m.sched||''):'',a?r.tested:'',a?r.cad:'',r.i<3?r.trig:'',inc&&a?r.contact:'',inc&&a?r.owner:'',''])})});
- altList().forEach(x=>{const a=asset(x.id);rows.push([...base,'(plan-wide)','','','','','Backup',a.name,a.path.map(p=>PATHS[p]).join(' + '),'','','','','','','','',inc?x.contact:'','',x.note||''])});
+ activeFns().forEach((f,fi)=>{const v=view(f.id);v.rows.forEach(r=>{const m=r.mon,a=r.A;
+  rows.push([...base,fnName(f,fi),TYPES[f.type||'any'],t.fnx?f.pri:'',t.fnx?(f.rto||''):'',inc&&t.ro?(f.ro||''):'',r.l.name,a?aName(a):'',a?a.path.map(p=>PATHS[p]).join(' + '):'',inc&&a?r.mode:'',a?MONLAB[m.m]:'',a&&m.m==='trig'?(m.t||[]).map(e=>EVN[e]).filter(Boolean).join(' | '):'',a&&m.m==='trig'?(m.rd||''):'',inc&&a&&m.m==='sched'?(m.sched||''):'',inc&&a?r.tested:'',a?r.cad:'',inc&&r.i<3?r.trig:'',inc&&a?r.contact:'',inc&&a?r.owner:'',''])})});
+ altList().forEach(x=>{const a=asset(x.id);rows.push([...base,'(plan-wide)','','','','','Backup',aName(a),a.path.map(p=>PATHS[p]).join(' + '),'','','','','','','','',inc?x.contact:'','',inc?x.note||'':''])});
  return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
 function sampleContact(a,n){const p=a.path;
  if(p.some(x=>['att','vz','tmo','wire'].includes(x)))return `(555) 010-${String(100+n*7).slice(-3)}`;
@@ -995,7 +1009,7 @@ function loadSample(){const t=T();S=fresh();S.sample=true;
  const nm={personal:'SAMPLE - Example Planner',unit:'SAMPLE - Example Strike Team',agency:'SAMPLE - Example County Emergency Management',state:'SAMPLE - Example State Emergency Management',region:'SAMPLE - Example Regional Group'}[TIER];
  S.who=nm;S.base='Example jurisdiction';S.by='Example Planner, Comms Lead';
  allAssets().forEach(a=>S.inv[a.id]=true);computeAutos();
- const d=new Date(Date.now()-3*864e5).toISOString().slice(0,10);let n=1;const used=new Set();
+ const d=localDate(new Date(Date.now()-3*864e5));let n=1;const used=new Set();
  S.fns.forEach(f=>{if(!f.on)return;if(t.fnx&&!f.rto)f.rto=f.pri===1?'1 hour':'4 hours';if(t.ro)f.ro='Example unaffected-area duty officer, (555) 010-999'});
  activeFns().forEach(f=>{view(f.id).rows.forEach(r=>{if(!r.A)return;used.add(r.id);
   (S.contact[f.id]=S.contact[f.id]||dict())[r.id]=sampleContact(r.A,n++);
@@ -1004,7 +1018,7 @@ function loadSample(){const t=T();S=fresh();S.sample=true;
   (S.tested[f.id]=S.tested[f.id]||dict())[r.id]=d})});
  const rest=allAssets().filter(a=>!used.has(a.id)&&['att','vz','tmo','net','wire','starlink','iridium','mesh','hf'].some(p=>a.path.includes(p)));
  const seen=new Set();rest.forEach(a=>{const k=a.path.join('+');if(seen.has(k)||S.alts.length>=4)return;seen.add(k);S.alts.push({id:a.id,contact:sampleContact(a,n++),note:'Spare method'})});
- if(PP_TIERS.has(TIER)){const rv=new Date(Date.now()+60*864e5).toISOString().slice(0,10);S.partners=[{org:'SAMPLE - Example Logistics, Inc.',level:'Company',area:'Example location',exported:d,review:rv,status:'ready',imported:d,auth:'Security operations supervisor: site access, shutoffs, release of video',verify:'They call back through your dispatch center\'s published line before giving codes or hazmat details',caps:['Site access, keys and gate codes','Hazardous materials and chemical inventory','Resources we can offer (fuel, generators, vehicles, water, space)'],
+ if(PP_TIERS.has(TIER)){const rv=localDate(new Date(Date.now()+60*864e5));S.partners=[{org:'SAMPLE - Example Logistics, Inc.',level:'Company',area:'Example location',exported:d,review:rv,status:'ready',imported:d,auth:'Security operations supervisor: site access, shutoffs, release of video',verify:'They call back through your dispatch center\'s published line before giving codes or hazmat details',caps:['Site access, keys and gate codes','Hazardous materials and chemical inventory','Resources we can offer (fuel, generators, vehicles, water, space)'],
   rungs:[{rung:'Primary',method:'Security operations center line',contact:'(555) 010-500',mon:'Always (24/7)',by:'SOC supervisor'},{rung:'Alternate',method:'SOC backup line (other carrier)',contact:'(555) 010-501',mon:'Always (24/7)',by:'SOC supervisor'},{rung:'Contingency',method:'Iridium satellite phone',contact:'+8816 555 0500',mon:'Always (24/7)',by:'Duty manager'},{rung:'Emergency',method:'Liaison seat at the government EOC',contact:'Private-sector desk, EOC',mon:'Always (24/7)',by:'Company liaison'}],
   locs:[{name:'Example Distribution Center',addr:'100 Example Way, Example City',contact:'(555) 010-300',notes:'Knox box at main gate. Ammonia refrigeration in building B.'}]}]}
  gates().forEach(g=>{if(g.att)S.attest[g.att]=true});
@@ -1016,7 +1030,7 @@ const ACT={
  wzSample:()=>{onbClose();loadSample();toast('Sample plan loaded')},
  wzFn:d=>{S.fns[+d.idx].on=!S.fns[+d.idx].on;wzSync()},
  wzFnAdd:d=>{const n=(d.n||($('w-newfn').value||'')).trim();if(!n)return toast('Name the reason first');const id='f'+Date.now();S.fns.push({id,name:n,type:d.n?'any':$('w-newtype').value,on:true,custom:true});wzSync()},
- wzInv:d=>{S.inv[d.id]=!S.inv[d.id];wzSync()},
+ wzInv:d=>{if(S.inv[d.id]){delete S.inv[d.id];dropFromLadders(d.id)}else S.inv[d.id]=true;wzSync()},
  wzAddAsset:()=>{const n=($('w-cn').value||'').trim();if(!n)return toast('Name the item first');const c=$('w-cc').value,id='x'+Date.now();
   S.custom.push({id,g:$('w-cg').value,name:n,path:[$('w-cp').value],cond:c?[c]:[],r:[2,2,2,2],bw:3,m:($('w-cm').value||'').trim(),note:'Added by you.'});S.inv[id]=true;wzSync()},
  wzAuto:()=>{delete S.manual[curTab()];wzSync()},
@@ -1026,10 +1040,10 @@ const ACT={
  wzAltDel:d=>{S.alts.splice(+d.i,1);wzSync()},
  wzAtt:d=>{S.attest[d.k]=!S.attest[d.k];save();wzSync()},
  saveFile:()=>saveFile(),loadFile:()=>{$('loadfile').value='';$('loadfile').click()},
- csv:()=>{dl(`PACE-Snap-${slug(T().label)}-${slug(S.who)}-${new Date().toISOString().slice(0,10)}.csv`,buildCSV(CSVC),'text/csv;charset=utf-8');toast(CSVC?'CSV exported with contact details':'CSV exported without contact details')},
+ csv:()=>{dl(csvName(CSVC),buildCSV(CSVC),'text/csv;charset=utf-8');toast(CSVC?'CSV exported with contact details and names':'CSV exported without names, contacts or notes')},
  csvc:(d,el)=>{CSVC=el.checked},
  tier:d=>{if(d.id===TIER||!own(TIERS,d.id))return;save();TIER=d.id;loadState();render();window.scrollTo({top:0});toast(T().label+' plan')},
- inv:d=>{if(S.inv[d.id])delete S.inv[d.id];else S.inv[d.id]=true;render()},
+ inv:d=>{if(S.inv[d.id]){delete S.inv[d.id];dropFromLadders(d.id)}else S.inv[d.id]=true;render()},
  clearKit:()=>{S.inv=dict();S.manual=dict();render();toast('Kit cleared. Pick your gear.')},
  addAsset:d=>{const gi=d.gi,n=($('cn-'+gi).value||'').trim();if(!n)return toast('Name the item first');
   const groups=[...new Set(allAssets().map(a=>a.g))];let g=gi==='new'?($('cg-new').value||'').trim()||'Your additions':groups[+gi];if(!g)return;
@@ -1056,7 +1070,7 @@ const ACT={
  monTrig:d=>{const o=monSet(d.f,d.id);const df=monDefault(asset(d.id));const cur=o.t||[...df.t];o.t=cur.includes(d.e)?cur.filter(x=>x!==d.e):[...cur,d.e];o.m='trig';if(o.rd===undefined)o.rd=df.rd||'15 minutes';render()},
  copy:()=>{const ta=$('out');ta.value=planText();try{navigator.clipboard.writeText(ta.value).then(()=>toast('Plan copied'),()=>{ta.select();toast('Selected. Press Ctrl/Cmd+C')})}catch(e){ta.select();toast('Selected. Press Ctrl/Cmd+C')}},
  clearSample:()=>{S=fresh();SAMPLEARM=false;render();window.scrollTo({top:0});toast('Sample cleared. Your plan is empty.')},
- recoverExport:()=>{let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}dl(`PACE-Snap-${slug(T().label)}-raw-data-${new Date().toISOString().slice(0,10)}.json`,raw||JSON.stringify(S),'application/json');toast('Raw data downloaded')},
+ recoverExport:()=>{let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}dl(`PACE-Snap-${slug(T().label)}-raw-data-${localDate()}.json`,raw||JSON.stringify(S),'application/json');toast('Raw data downloaded')},
  recoverReset:()=>{if(!RECOVERARM){RECOVERARM=true;showRecovery();clearTimeout(ACT.vh);ACT.vh=setTimeout(()=>{RECOVERARM=false;if(RECOVER===TIER)showRecovery()},5000);return}
   RECOVERARM=false;try{localStorage.removeItem('pace-snap-v5-'+TIER)}catch(e){}BAD=null;RECOVER=null;S=fresh();render();window.scrollTo({top:0});toast(T().label+' plan reset')},
  reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;S=fresh();render();window.scrollTo({top:0});toast('Plan cleared')}};
