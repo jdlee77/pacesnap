@@ -24,7 +24,7 @@ function monEff(f,id){const sv=(S.mon[f]||NONE)[id];return{...monDefault(asset(i
 function monSet(f,id){if(!okId(f)||!okId(id))return{};S.mon[f]=S.mon[f]||dict();return S.mon[f][id]=S.mon[f][id]||{}}
 function monShort(m){if(!m)return'';if(m.m==='always')return'Monitored 24/7';if(m.m==='hours')return'Business hours only';if(m.m==='sched')return'Scheduled: '+(m.sched||'(add schedule)');return'When: '+((m.t||[]).map(e=>EVN[e]).join(', ')||'(add a trigger)')+(m.rd?' | ready in '+m.rd:'')}
 function isMon(R,sc,upper){const m=R.mon;if(!m||m.m==='always')return true;if(m.m==='hours'||m.m==='sched')return !OFF.has(sc.id);
- return (m.t||[]).some(e=>e==='nocontact'?upper:e==='eoc')}
+ return (m.t||[]).some(e=>e==='nocontact'?upper:e==='eoc'&&sc.activated!==false)}
 const monWhy=R=>{const m=R.mon||{};return m.m==='hours'?'business hours only':m.m==='sched'?'scheduled check-ins only':'starts on: '+(((m.t||[]).map(e=>EVN[e]).join(', '))||'no trigger set')};
 
 const ASSETS_P=[
@@ -126,7 +126,9 @@ const ASSETS_R=[
  ...pick(['runner'],'vda',{runner:{name:'Liaison officers / regional coordinators',t:'Needs no technology. Pre-assign liaisons to each member-state EOC and agree how they travel.'}}),
  ...ASSETS_A.filter(a=>['g_ipaws','g_nwr'].includes(a.id)).map(a=>a.id==='g_nwr'?{...a,name:'Emergency Alert System / NOAA Weather Radio'}:a)];
 
-const mkS=(id,name,brief,kp,kc,hz,rule,why)=>({id,name,brief,kp:kp||[],kc:kc||[],hz,rule,why});
+/* Drills assume the plan has been activated (so "Plan or EOC activated" rungs are listening), except the overnight
+   and different-gear drills, which test an ordinary day (D2). The 6th argument is a hazard tag kept for reference. */
+const mkS=(id,name,brief,kp,kc,_hazard,rule,why)=>({id,name,brief,kp:kp||[],kc:kc||[],rule,why,activated:!['night','mismatch'].includes(id)});
 const S_ATT=mkS('att','Carrier core outage','One carrier\'s core goes down nationwide, like AT&T in Feb 2024.',['att']);
 const S_GRID=mkS('grid','72 hours, no grid','Site batteries are dead. Any rung rated Power 1 is out.',[],['grid'],'winter',r=>r.r[0]<2,'Power rated 1');
 const S_STORM=mkS('storm','Atmospheric river, sheltering','You can\'t step outside. Any rung rated Ease 1 is out.',[],[],'flood',r=>r.r[3]<2,'Ease rated 1');
@@ -296,7 +298,8 @@ function drillRungs(L,sc,assume){const fails=[];
  for(let i=0;i<L.length;i++){const R=L[i],A=R.a?asset(R.a):null;if(!A){fails.push({i,why:'empty rung'});continue}
   const kp=A.path.filter(p=>sc.kp.includes(p)),kc=(A.cond||[]).filter(c=>sc.kc.includes(c));
   let why=kp.length?PATHS[kp[0]]+' down':kc.length?'needs '+CONDS[kc[0]]:(sc.rule&&sc.rule(R))?sc.why:'';
-  if(!why&&!isMon(R,sc,assume||fails.some(x=>x.why!=='empty rung')))why='not monitored: '+monWhy(R);
+  /* An empty rung above also means callers cannot reach the rungs above. */
+  if(!why&&!isMon(R,sc,assume||fails.length>0))why='not monitored: '+monWhy(R);
   if(!why)return{ok:true,lvl:i,fails};fails.push({i,why})}
  return{ok:false,fails}}
 function combos(arr,k){const out=[];const rec=(s,cur)=>{if(cur.length===k){out.push(cur.slice());return}
@@ -390,12 +393,14 @@ function gates0(){const Fs=activeFns(),V=Fs.map(f=>view(f.id));const has=Fs.leng
 function summary(){const Fs=activeFns();const inv=invList().length;
  const pips=SCEN.map(s=>Fs.length>0&&inv>0&&Fs.every(f=>drillF(f.id,s).ok));
  const held=pips.filter(Boolean).length;const full=Fs.length>0&&Fs.every(f=>{const v=view(f.id);return filled(v.ids)===4&&!v.cl.length});
- return{pips,held,ironclad:inv>0&&held===SCEN.length&&full,none:inv<2}}
+ /* Ironclad needs every drill held and every readiness gate passed (D3). */
+ return{pips,held,full,ironclad:inv>0&&held===SCEN.length&&full&&gates().every(g=>g.ok),none:inv<1}}
 
 /* ================= render ================= */
 const pathChips=a=>a.path.map(p=>`<span class="chip path">${esc(PATHS[p])}</span>`).join('')+(a.cond||[]).map(c=>`<span class="chip">${esc(CONDS[c])}</span>`).join('')+(a.u&&a.u.length<3?`<span class="chip">${a.u.split('').map(c=>({v:'voice',d:'data',a:'alerts'}[c])).join(' + ')}</span>`:'');
 function renderStatus(){const s=summary(),G=gates();const n=SCEN.length-s.held;
- $('status').innerHTML=`<span class="vtag ${s.none?'none':s.ironclad?'ok':'gap'}">${s.none?'Pick your kit':s.ironclad?'Ironclad':n+' gap'+(n===1?'':'s')}</span>
+ const open=G.filter(g=>!g.ok).length;
+ $('status').innerHTML=`<span class="vtag ${s.none?'none':s.ironclad?'ok':'gap'}">${s.none?'Pick your kit':s.ironclad?'Ironclad':n?n+' gap'+(n===1?'':'s'):`Drills held · ${open} gate${open===1?'':'s'} open`}</span>
  <span class="pips" title="${s.held} of ${SCEN.length} drills held">${s.pips.map((p,i)=>`<span class="pip ${p?'ok':''}" title="${esc(SCEN[i].name)}"></span>`).join('')}</span>
  <span class="vmeta">${G.filter(g=>g.ok).length}/${G.length} gates</span>`}
 function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
@@ -438,7 +443,7 @@ function addForm(gi,g){return `<details class="addit"><summary>${g?'Add an item 
 function tabsHTML(){return `<div class="tabs" role="tablist">${activeFns().map(f=>{const v=view(f.id);const ok=filled(v.ids)===4&&!v.cl.length;
  return `<button type="button" role="tab" data-act="tab" data-id="${esc(f.id)}" aria-selected="${f.id===curTab()}"><span class="dot ${v.cl.length?'bad':ok?'ok':''}"></span>${esc(f.name)}</button>`}).join('')}</div>`}
 function renderPlan(){const t=T();
- if(!invList().length||!activeFns().length){$('plan').innerHTML=`<section class="card"><h2><span class="n">3</span>How others reach you</h2><div class="flag warn">${!activeFns().length?'Turn on at least one function in section 1.':'Select at least two assets in your kit. The plan builds itself as soon as you do.'}</div></section>`;return}
+ if(!invList().length||!activeFns().length){$('plan').innerHTML=`<section class="card"><h2><span class="n">3</span>How others reach you</h2><div class="flag warn">${!activeFns().length?'Turn on at least one function in section 1.':'Select the gear you have in section 2. The plan builds itself as soon as you do.'}</div></section>`;return}
  const f=curTab(),fo=fnById(f);const v=view(f);const manual=!!S.manual[f];const au=autoOf(f);const gap=gapAdvice(v.ids,fo.type||'any',f);
  $('plan').innerHTML=`<section class="card"><h2><span class="n">3</span>How others reach you</h2>
  <p class="muted">One ladder per reason: four ways to reach you, on four distinct paths, in the order callers should try them. Put the contact details others will use, and say when you are listening on each.</p>
@@ -481,7 +486,7 @@ function monBlock(f,r){const m=r.mon;
  <div class="fields"><label class="fld">Monitoring<select id="mon-${esc(f)}-${r.i}" data-chg="mon" data-id="${esc(r.id)}">${Object.entries(MONLAB).map(([k,v])=>`<option value="${k}" ${m.m===k?'selected':''}>${v}</option>`).join('')}</select></label>
  ${m.m==='trig'?`<label class="fld">Ready within<input type="text" id="rd-${esc(f)}-${r.i}" data-bind="mon.${esc(f)}.${esc(r.id)}.rd" value="${esc(m.rd||'')}" placeholder="e.g. 15 minutes"></label>`:''}
  ${m.m==='sched'?`<label class="fld">Schedule<input type="text" id="sc-${esc(f)}-${r.i}" data-bind="mon.${esc(f)}.${esc(r.id)}.sched" value="${esc(m.sched||'')}" placeholder="e.g. Net 0800 and 1600 daily"></label>`:''}
- <label class="fld">Last tested<input type="text" id="lt-${esc(f)}-${r.i}" data-bind="tested.${esc(f)}.${esc(r.id)}" value="${esc(r.tested)}" placeholder="YYYY-MM-DD"></label></div>
+ <label class="fld">Last tested<input type="date" id="lt-${esc(f)}-${r.i}" data-bind="tested.${esc(f)}.${esc(r.id)}" value="${ISO.test(r.tested)?esc(r.tested):''}">${r.tested&&!ISO.test(r.tested)?`<small class="miss">Saved as "${esc(r.tested)}", which is not a date. Pick the date again.</small>`:''}</label></div>
  ${m.m==='trig'?`<div><div class="muted fs125 mb4">You start listening when (all hazards):</div><div class="evs" role="group" aria-label="You start listening when">${TRIG_EVENTS.map(e=>`<button type="button" class="ev" data-act="monTrig" data-f="${esc(f)}" data-id="${esc(r.id)}" data-e="${e.id}" aria-pressed="${(m.t||[]).includes(e.id)}">${e.name}</button>`).join('')}</div></div>`:''}</div>`}
 function monSummary(){const rows=new Map();activeFns().forEach(f=>view(f.id).rows.forEach(r=>{if(!r.A)return;const k=r.id+'|'+r.contact;if(!rows.has(k))rows.set(k,{A:r.A,contact:r.contact,mon:r.mon,owner:r.owner,fns:[]});rows.get(k).fns.push(f.name)}));return[...rows.values()]}
 const itemLine=x=>`${x.A.name}${x.contact?` (${x.contact})`:''}${x.mon.m==='trig'&&x.mon.rd?` | ready in ${x.mon.rd}`:''}${x.mon.m==='sched'&&x.mon.sched?` | ${x.mon.sched}`:''}`;
@@ -507,7 +512,7 @@ function renderDrill(){const Fs=activeFns();if(!invList().length||!Fs.length){$(
  <p class="muted">Each scenario knocks out paths and conditions. A cell shows the highest rung still standing for that function. ✕ means the function is lost.</p>
  <div class="row"><span class="big">${pass}/${tot}</span><span class="muted">function-scenarios held</span></div>
  <div class="tw"><table><thead><tr><th>Scenario</th>${Fs.map(f=>`<th>${esc(f.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
- <div class="tip">Scenario rules are planning assumptions, not engineering analysis. Treat a pass as "worth testing," not as proof.</div></section>`}
+ <div class="tip">Scenario rules are planning assumptions, not engineering analysis. Treat a pass as "worth testing," not as proof. Drills assume the plan has been activated, except the overnight and different-gear drills, which test an ordinary day.</div></section>`}
 function schedule(){const t=[];activeFns().forEach(f=>view(f.id).rows.forEach(r=>{if(!r.A)return;const d=new Date();d.setDate(d.getDate()+CAD[r.cad]);t.push({f,r,d})}));return t.sort((a,b)=>a.d-b.d)}
 function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  const G=gates(),ready=G.every(g=>g.ok);const tests=schedule();
@@ -547,7 +552,7 @@ function undo(){const u=UNDO;if(!u)return;UNDO=null;disarm();
 const planHasData=p=>Object.keys(p.inv||{}).length>0||!!(p.who||'').trim()||(p.partners||[]).length>0||Object.values(p.contact||{}).some(m=>Object.values(m||{}).some(v=>String(v||'').trim()));
 
 /* ================= export ================= */
-function planText(){const Fs=activeFns();let t=`HOW TO REACH ${S.who||'(name)'} (${T().label} PACE plan)\n${T().baseL}: ${S.base||'(not set)'}${T().owner?'\nPrepared by: '+(S.by||'(not set)'):''}\nUpdated ${localDate()}\nTry the methods in order, P to E.\n`;
+function planText(){const Fs=activeFns();let t=`${S.sample?'SAMPLE PLAN: made-up contacts to show what a finished plan looks like. Do not use.\n':''}HOW TO REACH ${S.who||'(name)'} (${T().label} PACE plan)\n${T().baseL}: ${S.base||'(not set)'}${T().owner?'\nPrepared by: '+(S.by||'(not set)'):''}\nUpdated ${localDate()}\nTry the methods in order, P to E.\n`;
  Fs.forEach(f=>{t+=`\n== ${f.name} (${fnSub(f)}) ==\n`;if(T().ro)t+=`Reach-out outside impact area: ${f.ro||'(not set)'}\n`;
   view(f.id).rows.forEach(r=>{t+=`${r.l.k} ${r.A?r.A.name:'(empty)'} | ${r.contact||'(add contact)'} | ${r.mode||'-'} | ${r.A?monShort(r.mon):''}${T().owner?' | answered by '+(r.owner||'-'):''}${r.tested?' | tested '+r.tested:''}\n`;
    if(r.i<3)t+=`   try ${LEVELS[r.i+1].name} if: ${r.trig}\n`})});
@@ -556,7 +561,11 @@ function planText(){const Fs=activeFns();let t=`HOW TO REACH ${S.who||'(name)'} 
  t+=`\nReadiness: ${gates().map(g=>`${g.k} ${g.ok?'PASS':'OPEN'}`).join(' | ')}\n`;return t}
 /* Self-hosted copies (see vendor/README.md): jsPDF 4.2.1 and jspdf-autotable 5.0.9. Loaded on first PDF export only. */
 const PDF_LIBS=['vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js'];
-const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+/* A script that neither loads nor fails within 15 s counts as failed, so the export button never stays stuck. */
+const loadScript=(src,ms=15000)=>new Promise((ok,no)=>{const s=document.createElement('script');const t=setTimeout(()=>{s.onload=s.onerror=null;no(new Error('Timed out loading '+src))},ms);
+ s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=e=>{clearTimeout(t);no(e)};document.head.appendChild(s)});
+const PDF_FAIL='Couldn\'t load the PDF engine. Check your connection and click again to retry.';
+const needPlan=()=>{if(invList().length&&activeFns().length)return true;toast('Pick your kit and turn on at least one function first, then download the plan.');return false};
 async function loadPdfLibs(){if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(PDF_LIBS[0]);if(!window.jspdf.jsPDF.API.autoTable)await loadScript(PDF_LIBS[1])}
 const pdfSafe=s=>String(s??'').replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[←-⇿✓✕]/g,'').replace(/[^\x00-\xFF]/g,'?');
 function buildPDF(){
@@ -577,8 +586,8 @@ function buildPDF(){
  doc.setFontSize(22);doc.setTextColor(...C.white);doc.text(who,M+40,62,{maxWidth:330});
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(190,205,210);
  doc.text(`${pdfSafe(S.base||t.baseL+' not set')}   |   Generated ${today}`,M,88,{maxWidth:CW});
- const pill=ready?'READY FOR TESTING':'DRAFT - NOT READY';doc.setFont('helvetica','bold');doc.setFontSize(8.5);
- const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...(ready?C.good:C.warn));doc.roundedRect(W-M-pw,36,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,50.5,{align:'center'});
+ const pill=S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT - NOT READY';doc.setFont('helvetica','bold');doc.setFontSize(8.5);
+ const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...(ready&&!S.sample?C.good:C.warn));doc.roundedRect(W-M-pw,36,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,50.5,{align:'center'});
  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(190,205,210);doc.text(`${G.filter(g=>g.ok).length} of ${G.length} gates passed  |  ${sm.held} of ${SCEN.length} drills held`,W-M,72,{align:'right'});
  y=132;
  const lw=CW/4;LEVELS.forEach((l,i)=>{const x=M+i*lw;doc.setFillColor(...C.lv[i]);doc.roundedRect(x,y-12,18,18,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(l.k,x+9,y+1,{align:'center'});doc.text(l.name.toUpperCase(),x+24,y-2);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(l.blurb,x+24,y+8,{maxWidth:lw-28})});
@@ -599,7 +608,7 @@ function buildPDF(){
   didParseCell:d=>{if(d.section==='head'&&d.column.index>0)d.cell.styles.halign='center';if(d.section!=='body')return;
    if(d.column.index>0){const r=mtx[d.row.index][d.column.index-1];d.cell.styles.halign='center';d.cell.styles.fontStyle='bold';if(r.ok){d.cell.styles.fillColor=C.lv[r.lvl];d.cell.styles.textColor=C.ink}else{d.cell.styles.fillColor=C.badBg;d.cell.styles.textColor=C.bad}}}});
  y=doc.lastAutoTable.finalY+8;doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.setTextColor(...C.muted);
- doc.text('Each cell shows the highest rung still working when that scenario hits. Scenario rules are planning assumptions, not engineering analysis.',M,y+6,{maxWidth:CW});
+ doc.text('Each cell shows the highest rung still working when that scenario hits. Scenario rules are planning assumptions, not engineering analysis. Drills assume the plan has been activated, except the overnight and different-gear drills.',M,y+6,{maxWidth:CW});
  Fs.forEach(f=>{const v=view(f.id);doc.addPage();y=M+10;section('Function: '+f.name,fnSub(f));
   const own=t.owner;
   doc.autoTable({...base,startY:y,head:[['','Asset and path','Mode',own?'Channel / ID':'Contact / ID',...(own?['Owner']:[]),'P A C E','Step down when']],
@@ -631,8 +640,8 @@ function buildPDF(){
   if(r[1]){doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(r[1],x+2,yy-5)}doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(r[0].toUpperCase()+'   /   DATE',x,yy+10)});
  const n=doc.getNumberOfPages();
  for(let p=1;p<=n;p++){doc.setPage(p);
-  if(!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text('DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(p>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(t.doc+'  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
+  if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
+  if(p>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text(t.doc+'  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
   doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Built with PACE Snap. Framework: NCSWIC, "Leveraging the PACE Plan into the Emergency Communications Ecosystem" (2023).',M,H-28);doc.text(`Page ${p} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`${t.label} PACE Plan - ${who}`,subject:'PACE communications plan',creator:'PACE Snap'});return doc}
@@ -653,15 +662,15 @@ function buildSharedPDF(into){
  let fs=24;doc.setFontSize(fs);while(fs>11&&doc.getTextWidth(who)>335){fs-=1;doc.setFontSize(fs)}doc.setTextColor(...C.white);doc.text(who,M+40,64,{maxWidth:340});
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(190,205,210);
  doc.text([S.base?pdfSafe(S.base):null,'Updated '+today,t.owner&&S.by?'Prepared by '+pdfSafe(S.by):null].filter(Boolean).join('   |   '),M,92,{maxWidth:CW});
- const pill=ready?'READY FOR TESTING':'DRAFT - NOT YET TESTED';doc.setFont('helvetica','bold');doc.setFontSize(8.5);
- const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...(ready?C.good:C.warn));doc.roundedRect(W-M-pw,34,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,48.5,{align:'center'});
+ const pill=S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT - NOT YET TESTED';doc.setFont('helvetica','bold');doc.setFontSize(8.5);
+ const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...(ready&&!S.sample?C.good:C.warn));doc.roundedRect(W-M-pw,34,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,48.5,{align:'center'});
  y=140;
  const intro="Try the contact methods in order, from P to E. If there is no answer, move to the next one. Methods marked \"When\" are only monitored after the event listed, or once the methods above them are not working. When you reach us, say who you are, where you are, and how to call you back.";
  const il=doc.splitTextToSize(intro,CW-24);doc.setFillColor(...C.panel);doc.roundedRect(M,y-12,CW,il.length*11+16,4,4,'F');doc.setFillColor(...C.accent);doc.rect(M,y-12,3,il.length*11+16,'F');
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(il,M+14,y+1);y+=il.length*11+30;
  const lw=CW/4;LEVELS.forEach((l,i)=>{const x=M+i*lw;doc.setFillColor(...C.lv[i]);doc.roundedRect(x,y-12,18,18,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...C.ink);doc.text(l.k,x+9,y+1,{align:'center'});doc.text(l.name.toUpperCase(),x+24,y-2);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...C.muted);doc.text(l.blurb,x+24,y+8,{maxWidth:lw-28})});
  y+=36;
- const stale=(r)=>{const d=Date.parse(r.tested);return !isNaN(d)&&(Date.now()-d)/864e5>2*CAD[r.cad]};
+ const stale=(r)=>ISO.test(r.tested)&&(Date.now()-Date.parse(r.tested))/864e5>2*CAD[r.cad];
  Fs.forEach(f=>{const v=view(f.id);ensure(175);heading(f.name,fnSub(f));
   if(t.ro){doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...(f.ro&&f.ro.trim()?C.ink:C.bad));doc.text('Reach-out point outside the impact area: '+pdfSafe(f.ro&&f.ro.trim()?f.ro:'(not set)'),M,y,{maxWidth:CW});y+=13}
   doc.autoTable({...base,startY:y,head:[['','Contact','Method','Monitored','If no answer']],
@@ -679,20 +688,20 @@ function buildSharedPDF(into){
  doc.text('Triggered methods are switched on by the conditions listed. Once a condition is met, assume they are being monitored within the stated start-up time.',M,y,{maxWidth:CW});
  const n=doc.getNumberOfPages();
  for(let p=p0;p<=n;p++){doc.setPage(p);
-  if(!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text('DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
-  if(p>p0){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('HOW TO REACH  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
+  if(S.sample||!ready){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.warn);doc.text(S.sample?'SAMPLE':'DRAFT',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
+  if(p>p0){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('HOW TO REACH  |  '+who.toUpperCase(),M,14);doc.setTextColor(125,200,220);doc.text(S.sample?'SAMPLE - NOT A REAL PLAN':ready?'READY FOR TESTING':'DRAFT',W-M,14,{align:'right'})}
   doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Keep a printed copy where you can find it without power or network. Built with PACE Snap. Framework: NCSWIC PACE guidance (2023).',M,H-28);doc.text(`Page ${p-p0+1} of ${n-p0+1}`,W-M,H-28,{align:'right'})}
  if(!into)doc.setProperties({title:`How to reach ${who}`,subject:'PACE contact plan',creator:'PACE Snap'});return doc}
-async function exportPDF(btn,kind){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
- try{if(!invList().length||!activeFns().length)throw new Error('Pick your kit and functions first');const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=(S.who||T().label).replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'');
-  doc.save(`${kind==='full'?'PACE-Planning-Report-'+T().label:'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded')}
+async function exportPDF(btn,kind){if(!needPlan())return;const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
+ try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{const doc=frame(()=>kind==='full'?buildPDF():buildSharedPDF());const nm=slug(S.who||T().label);
+  doc.save(`${kind==='full'?'PACE-Planning-Report-'+slug(T().label):'How-to-Reach'}-${nm}-${localDate()}.pdf`);toast('PDF downloaded')}
  catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 
 async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
  save();const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;let doc=null,n=0;
  try{for(const k of Object.keys(TIERS)){let p=null;if(k===oT)p=oS;else{try{const r=localStorage.getItem('pace-snap-v5-'+k);if(r)p=cleanPlan(k,JSON.parse(r))}catch(e){}}
    if(!p)continue;TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();
@@ -701,7 +710,7 @@ async function exportAll(btn){const label=btn&&btn.textContent;if(btn){btn.disab
  finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK;render()}
  if(doc){doc.setProperties({title:'PACE plans - how to reach us',subject:'PACE contact plans',creator:'PACE Snap'});doc.save(`PACE-All-Plans-${localDate()}.pdf`);toast(`${n} plan${n===1?'':'s'} in one PDF`)}
  else if(!n)toast('No plans to export yet. Build at least one first.');
- const b2=btn&&document.getElementById(btn.id);if(b2){b2.disabled=false}}
+ }
 /* ================= private-sector partners =================
    Imports the public safety contact sheets that companies export from PACE Snap for Business Continuity
    (CSV schema pace-snap-responder-1): their 24/7, non-public numbers. These are numbers this plan uses to reach
@@ -797,17 +806,17 @@ function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',
   if(p.locs.length){doc.autoTable({...base,startY:y,head:[['Site','Address','On-site 24/7','Before you arrive']],body:p.locs.map(l=>[pdfSafe(l.name),pdfSafe(l.addr),pdfSafe(l.contact),pdfSafe(l.notes)]),columnStyles:{0:{cellWidth:110,fontStyle:'bold'},2:{cellWidth:100,fontStyle:'bold'}}});y=doc.lastAutoTable.finalY+4}
   y+=18});
  const n=doc.getNumberOfPages();for(let pg=1;pg<=n;pg++){doc.setPage(pg);
+  if(S.sample){doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:.06}));doc.setFont('helvetica','bold');doc.setFontSize(110);doc.setTextColor(...C.bad);doc.text('SAMPLE',W/2,H/2+60,{align:'center',angle:35});doc.restoreGraphicsState()}
   if(pg>1){doc.setFillColor(...C.ink);doc.rect(0,0,W,22,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...C.white);doc.text('PRIVATE-SECTOR PARTNER DIRECTORY  |  '+who.toUpperCase(),M,14);doc.setTextColor(255,170,160);doc.text('PUBLIC SAFETY USE ONLY',W-M,14,{align:'right'})}
   doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M,H-40,W-M,H-40);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.muted);
   doc.text('Contains non-public numbers. Public safety use only. Built with PACE Snap.',M,H-28);doc.text(`Page ${pg} of ${n}`,W-M,H-28,{align:'right'})}
  doc.setProperties({title:`Private-sector partner directory - ${who}`,subject:'24/7 non-public partner contacts',creator:'PACE Snap'});return doc}
 async function exportPPPDF(btn){const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Building PDF…'}
- try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
+ try{await loadPdfLibs()}catch(e){toast(PDF_FAIL);if(btn){btn.disabled=false;btn.textContent=label}return}
  try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.')}catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
 let PPDEL='';
-/* ================= events ================= */
-/* ================= onboarding, save/load, csv ================= */
+/* ================= onboarding, save/load, csv, events ================= */
 let CSVC=false,ONB=0,SAMPLEARM=false,RESETARM=false,WZSAMPLEARM=false,ERASEARM=false,ERASED=false,PENDINGLOAD=null;
 /* Pending two-click confirmations belong to the plan they were armed on, so a tier switch or undo drops them. */
 const disarm=()=>{SAMPLEARM=RESETARM=WZSAMPLEARM=ERASEARM=false;PPDEL='';PENDINGLOAD=null};
@@ -887,7 +896,7 @@ function wzBody(){const T_=T();
   ${U.map(u=>{const f0=u.fns[0].id,m=monEff(f0,u.A.id);return `<div class="wzcard${m.confirmed?'':' sugg'}"><div class="row g8"><b>${esc(u.A.name)}</b>${m.confirmed?'':'<span class="chip">Suggested</span>'}</div>
    <div class="grid2"><label class="fld">Monitoring<select data-w="monm" data-id="${esc(u.A.id)}">${Object.entries(MONLAB).map(([k,v])=>`<option value="${k}" ${m.m===k?'selected':''}>${v}</option>`).join('')}</select></label>
    ${m.m==='trig'?`<label class="fld">Ready within<input type="text" data-w="rd" data-id="${esc(u.A.id)}" value="${esc(m.rd||'')}" placeholder="e.g. 15 minutes"></label>`:''}${m.m==='sched'?`<label class="fld">Schedule<input type="text" data-w="sched" data-id="${esc(u.A.id)}" value="${esc(m.sched||'')}" placeholder="e.g. Net 0800 and 1600 daily"></label>`:''}
-   <label class="fld">Last tested (optional)<input type="text" data-w="tested" data-id="${esc(u.A.id)}" value="${esc(wzFirst('t',u))}" placeholder="YYYY-MM-DD"></label></div>
+   <label class="fld">Last tested (optional)<input type="date" data-w="tested" data-id="${esc(u.A.id)}" value="${ISO.test(wzFirst('t',u))?esc(wzFirst('t',u)):''}"></label></div>
    ${m.m==='trig'?`<div class="evs">${TRIG_EVENTS.map(e=>`<button type="button" class="ev" data-act="wzTrig" data-id="${esc(u.A.id)}" data-e="${e.id}" aria-pressed="${(m.t||[]).includes(e.id)}">${e.name}</button>`).join('')}</div>`:''}</div>`}).join('')}
   ${wzTip('Triggers are conditions, not incidents. "Callers cannot reach the rungs above" works for every hazard.')}`}
  case 8:{const onL=new Set(wzUsed().map(u=>u.A.id)),used=new Set(S.alts.map(x=>x.id)),pool=invList().filter(a=>!used.has(a.id));
@@ -932,7 +941,7 @@ function wzIn(t,w,ev){const id=t.dataset.id;const text=['who','base','contact','
  case 'rate':{const a=asset(id),r=[...effR(a)];r[+t.dataset.k]=+t.value;S.rate[id]=r;wzSync();break}
  case 'tab':S.tab=t.value;render();wzRender();break;
  case 'swap':{const f=curTab(),ids=[...ladderIds(f)];ids[+t.dataset.i]=t.value;S.manual[f]=ids;wzSync();break}
- case 'monm':{const o={m:t.value};const df=monDefault(asset(id));if(t.value==='trig'){const cur=monEff(wzUsed().find(u=>u.A.id===id).fns[0].id,id);o.t=(cur.t&&cur.t.length)?cur.t:[...DEFT];o.rd=cur.rd||'15 minutes'}wzMon(id,o);wzSync();break}}}
+ case 'monm':{const o={m:t.value};if(t.value==='trig'){const cur=monEff(wzUsed().find(u=>u.A.id===id).fns[0].id,id);o.t=(cur.t&&cur.t.length)?cur.t:[...DEFT];o.rd=cur.rd||'15 minutes'}wzMon(id,o);wzSync();break}}}
 const slug=x=>String(x||'plan').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'plan';
 function dl(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 /* ---- schema validation: every plan read from localStorage or a save file goes through cleanPlan ----
@@ -1025,8 +1034,8 @@ function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G
  const base=[ 'pace-snap-csv-1',now,t.label,inc?S.who:W,inc?S.base:W,inc?S.by:'',ready?'yes':'no',ok,G.length];
  const rows=[H];
  activeFns().forEach((f,fi)=>{const v=view(f.id);v.rows.forEach(r=>{const m=r.mon,a=r.A;
-  rows.push([...base,fnName(f,fi),TYPES[f.type||'any'],t.fnx?f.pri:'',t.fnx?(f.rto||''):'',inc&&t.ro?(f.ro||''):'',r.l.name,a?aName(a):'',a?a.path.map(p=>PATHS[p]).join(' + '):'',inc&&a?r.mode:'',a?MONLAB[m.m]:'',a&&m.m==='trig'?(m.t||[]).map(e=>EVN[e]).filter(Boolean).join(' | '):'',a&&m.m==='trig'?(m.rd||''):'',inc&&a&&m.m==='sched'?(m.sched||''):'',inc&&a?r.tested:'',a?r.cad:'',inc&&r.i<3?r.trig:'',inc&&a?r.contact:'',inc&&a?r.owner:'',''])})});
- altList().forEach(x=>{const a=asset(x.id);rows.push([...base,'(plan-wide)','','','','','Backup',aName(a),a.path.map(p=>PATHS[p]).join(' + '),'','','','','','','','',inc?x.contact:'','',inc?x.note||'':''])});
+  rows.push([...base,fnName(f,fi),TYPES[f.type||'any'],t.fnx?f.pri:'',t.fnx?(f.rto||''):'',inc&&t.ro?(f.ro||''):'',r.l.name,a?aName(a):'',a?a.path.map(p=>PATHS[p]).join(' + '):'',inc&&a?r.mode:'',a?MONLAB[m.m]:'',a&&m.m==='trig'?(m.t||[]).map(e=>EVN[e]).filter(Boolean).join(' | '):'',a&&m.m==='trig'?(m.rd||''):'',inc&&a&&m.m==='sched'?(m.sched||''):'',inc&&a?r.tested:'',a?r.cad:'',inc&&r.i<3?r.trig:'',inc&&a?r.contact:'',inc&&a?r.owner:'',S.sample?'SAMPLE: made-up data':''])})});
+ altList().forEach(x=>{const a=asset(x.id);rows.push([...base,'(plan-wide)','','','','','Backup',aName(a),a.path.map(p=>PATHS[p]).join(' + '),'','','','','','','','',inc?x.contact:'','',[S.sample?'SAMPLE: made-up data':'',inc?x.note||'':''].filter(Boolean).join('. ')])});
  return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
 function sampleContact(a,n){const p=a.path;
  if(p.some(x=>['att','vz','tmo','wire'].includes(x)))return `(555) 010-${String(100+n*7).slice(-3)}`;
@@ -1053,7 +1062,6 @@ function loadSample(){const t=T(),keep=S.partners||[];S=fresh();S.sample=true;S.
  if(PP_TIERS.has(TIER)&&!keep.length){const rv=localDate(new Date(Date.now()+60*864e5));S.partners=[{org:'SAMPLE - Example Logistics, Inc.',level:'Company',area:'Example location',exported:d,review:rv,status:'ready',imported:d,auth:'Security operations supervisor: site access, shutoffs, release of video',verify:'They call back through your dispatch center\'s published line before giving codes or hazmat details',caps:['Site access, keys and gate codes','Hazardous materials and chemical inventory','Resources we can offer (fuel, generators, vehicles, water, space)'],
   rungs:[{rung:'Primary',method:'Security operations center line',contact:'(555) 010-500',mon:'Always (24/7)',by:'SOC supervisor'},{rung:'Alternate',method:'SOC backup line (other carrier)',contact:'(555) 010-501',mon:'Always (24/7)',by:'SOC supervisor'},{rung:'Contingency',method:'Iridium satellite phone',contact:'+8816 555 0500',mon:'Always (24/7)',by:'Duty manager'},{rung:'Emergency',method:'Liaison seat at the government EOC',contact:'Private-sector desk, EOC',mon:'Always (24/7)',by:'Company liaison'}],
   locs:[{name:'Example Distribution Center',addr:'100 Example Way, Example City',contact:'(555) 010-300',notes:'Knox box at main gate. Ammonia refrigeration in building B.'}]}]}
- gates().forEach(g=>{if(g.att)S.attest[g.att]=true});
  S.tab=activeFns()[0].id;render();window.scrollTo({top:0})}
 const ACT={
  sample:()=>{if(planHasData(S)&&!SAMPLEARM){SAMPLEARM=true;render();clearTimeout(ACT.h);ACT.h=setTimeout(()=>{SAMPLEARM=false;render()},5000);return}SAMPLEARM=false;snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
@@ -1113,7 +1121,6 @@ const ACT={
   RECOVERARM=false;try{localStorage.removeItem('pace-snap-v5-'+TIER)}catch(e){}BAD=null;RECOVER=null;S=fresh();render();window.scrollTo({top:0});toast(T().label+' plan reset')},
  reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;snapshot('Start over');const keep=S.partners||[];S=fresh();S.partners=keep;render();window.scrollTo({top:0});toast(keep.length?'Plan cleared. Partner directory kept.':'Plan cleared',true)}};
 const CHG={
- 
  swap:t=>{const f=curTab();const ids=[...ladderIds(f)];ids[+t.dataset.i]=t.value;S.manual[f]=ids;render()},
  mon:t=>{const o=monSet(curTab(),t.dataset.id);const df=monDefault(asset(t.dataset.id));o.m=t.value;if(o.m==='trig'){o.t=o.t||[...(df.t.length?df.t:DEFT)];if(o.rd===undefined)o.rd='15 minutes'}render()},
  cad:t=>{const f=curTab(),id=t.dataset.id;if(!okId(f)||!okId(id)||!own(CAD,t.value))return;(S.cad[f]=S.cad[f]||dict())[id]=t.value;save();light()},

@@ -71,7 +71,7 @@ main .wrap{padding-block:22px 80px;display:flex;flex-direction:column;gap:20px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 label.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
-input[type=text],select{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0;color:var(--ink)}
+input[type=text],input[type=date],select{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0;color:var(--ink)}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:500}
 .btn:hover:not(:disabled){border-color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -117,7 +117,6 @@ input[type=text],select{background:var(--panel-2);border:1px solid var(--line);b
 .asset .nm .ck{font-family:var(--f-mono);font-size:12px;color:var(--accent);white-space:nowrap}
 .asset .nt{font-size:12.5px;color:var(--muted)}
 .asset .tags{display:flex;flex-wrap:wrap;gap:4px}
-.example{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:13.5px}
 .kitsum{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13.5px}
 
 /* plan */
@@ -179,7 +178,6 @@ th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertic
 th{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
 td.res{text-align:center;white-space:nowrap}
 .x{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-weight:700;font-size:13px}
-tr.hz td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .sc-name{font-weight:600}.sc-brief{font-size:12px;color:var(--muted)}
 table.mx td{min-width:130px}
 .mxc.lp{box-shadow:inset 3px 0 0 var(--lvl-p)}.mxc.la{box-shadow:inset 3px 0 0 var(--lvl-a)}.mxc.lc{box-shadow:inset 3px 0 0 var(--lvl-c)}.mxc.le{box-shadow:inset 3px 0 0 var(--lvl-e)}
@@ -235,7 +233,6 @@ textarea{width:100%;min-height:150px;font-family:var(--f-mono);font-size:12px;ba
 .lad{display:grid;gap:6px}
 .lad div{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
 .lad .lvl{flex:none}
-.pickt{display:flex;flex-wrap:wrap;gap:8px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
 /* Utility classes that replace inline style="" attributes, which the Content-Security-Policy (style-src 'self') blocks.
    !important keeps the precedence the inline styles had. */
