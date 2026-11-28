@@ -253,7 +253,9 @@ function loadState(){SCEN=T().scen;ASSETS=T().assets;let raw=null;try{raw=localS
     header card). If even the backup cannot be stored, open the recovery screen rather than lose the original. */
  try{const drops=[];S=raw?cleanPlan(TIER,JSON.parse(raw),drops):fresh();
   if(raw&&drops.length&&!keepBackup(TIER,raw,drops))throw new Error('Part of this plan could not be read ('+drops.join(', ')+') and there is no room to keep a backup of the original.');
-  if(raw&&!drops.length)LASTSAVED=bodyOf(S)}catch(e){S=fresh();BAD={tier:TIER,err:e}} /* after a backup, the next render stores the cleaned plan */
+  /* Nothing is written on load unless something changes (a fresh plan is not stored until it is edited, review #8);
+     after a backup, the next render stores the cleaned plan. */
+  if(!raw||!drops.length)LASTSAVED=bodyOf(S)}catch(e){S=fresh();BAD={tier:TIER,err:e}}
  const b=readBackup(TIER);BACKUP=b&&!b.dismissed?{when:b.when,drops:b.drops||[]}:null}
 /* Crash safety. BAD: the stored plan for this tier could not be read. RECOVER: the recovery screen is showing for
    this tier. Nothing is saved for a tier in recovery, so the stored copy is never overwritten by accident. */
@@ -267,15 +269,23 @@ const storeSize=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=
    write succeeds again, because otherwise everything typed after that point is lost on reload without warning. */
 let SAVEFAIL=false;
 function persist(k,v){if(ERASED)return false;try{localStorage.setItem(k,v);if(SAVEFAIL){SAVEFAIL=false;saveWarn()}return true}catch(e){if(!SAVEFAIL){SAVEFAIL=true;saveWarn()}return false}}
-function saveWarn(){const b=$('savewarn');if(!b)return;b.hidden=!SAVEFAIL;
- b.innerHTML=SAVEFAIL?'<b>Changes are not being saved on this device.</b> The browser refused to store them (storage is full or blocked). Use <button type="button" class="btn sm" data-act="saveFile">Save progress</button> now to keep a copy.':''}
+/* BLOCKED: another tab stored this tier in a form this tab cannot read (a newer version, or damaged data). This tab
+   then stops saving, so it never overwrites it, and says so (review #6). */
+let BLOCKED=false;
+function saveWarn(){const b=$('savewarn');if(!b)return;b.hidden=!SAVEFAIL&&!BLOCKED;
+ b.innerHTML=BLOCKED?'<b>This plan was changed in another tab in a way this tab can\'t read</b> (probably a newer version of PACE Snap). Changes here are not being saved. <button type="button" class="btn sm" data-act="reload">Reload the page</button>'
+  :SAVEFAIL?'<b>Changes are not being saved on this device.</b> The browser refused to store them (storage is full or blocked). Use <button type="button" class="btn sm" data-act="saveFile">Save progress</button> now to keep a copy.':''}
+const block=()=>{if(!BLOCKED){BLOCKED=true;saveWarn()}};
 const storedRev=k=>{let raw=null;try{raw=localStorage.getItem(planKey(k))}catch(e){}const m=raw&&/^\{"rev":(\d+)/.exec(raw);return raw?(m?+m[1]:0):-1};
 /* KNOWNREV: the stored revision this tab last read or wrote for the current tier. */
-let LASTSAVED='',LASTTIER='',KNOWNREV=-1;
+let LASTSAVED='',LASTTIER='',KNOWNREV=-1;try{LASTTIER=localStorage.getItem('pace-snap-tier')||'personal'}catch(e){}
 const bodyOf=p=>JSON.stringify({...p,rev:0});
-const save=()=>{if(RECOVER===TIER||ERASED)return;if(LASTTIER!==TIER&&persist('pace-snap-tier',TIER))LASTTIER=TIER;const sr=storedRev(TIER);
+/* Returns 'conflict' when another tab's newer copy was loaded instead of writing (the caller may re-apply its edit). */
+const save=()=>{if(RECOVER===TIER||ERASED||BLOCKED)return;if(LASTTIER!==TIER&&persist('pace-snap-tier',TIER))LASTTIER=TIER;const sr=storedRev(TIER);
+ /* Deleted in another tab (for example Erase all) while this tab missed the event: do not write it back (review #3). */
+ if(sr===-1&&KNOWNREV>0){S=fresh();KNOWNREV=-1;LASTSAVED=bodyOf(S);render();toast('This plan was erased in another tab.');return 'erased'}
  /* Another tab wrote this plan after we read it: show its version instead of overwriting it. */
- if(sr>KNOWNREV&&sr>0){try{S=cleanPlan(TIER,JSON.parse(localStorage.getItem(planKey(TIER))));KNOWNREV=sr;LASTSAVED=bodyOf(S);render();toast('This plan was changed in another tab. Showing the latest version.')}catch(e){}return}
+ if(sr>KNOWNREV&&sr>0){try{S=cleanPlan(TIER,JSON.parse(localStorage.getItem(planKey(TIER))));KNOWNREV=sr;LASTSAVED=bodyOf(S);render();toast('This plan was changed in another tab. Showing the latest version.')}catch(e){block()}return 'conflict'}
  const body=bodyOf(S);if(body===LASTSAVED&&sr<=KNOWNREV)return;
  S.rev=Math.max(0,sr)+1;if(persist(planKey(TIER),JSON.stringify(S))){LASTSAVED=body;KNOWNREV=S.rev}};
 const $=id=>document.getElementById(id);
@@ -533,7 +543,7 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  <div class="tw" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
  <section class="card"><h3>Share</h3><p class="muted">The <b>shared plan</b> is the one to give to others: how to reach you and when you are listening. The <b>planning report</b> adds the drills, gates, and reasoning for your own files.</p>
  <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button><button type="button" class="btn" data-act="eraseAll">${ERASEARM?'Erase every plan and partner on this device? Click again':'Erase all data on this device'}</button></div>
- <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include names and contact details in the CSV: plan name and area, numbers, frequencies, call signs, owners, reach-out points, modes, schedules, triggers, test dates and notes. Leave off when compiling plans across organizations.</label>
+ <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include names and contact details in the CSV: plan name and area, numbers, frequencies, call signs, owners, reach-out points, modes, schedules, triggers, test dates and notes. Leave off when compiling plans across organizations: the CSV then keeps only the plan's structure and timing (functions, kit, monitoring, RTOs and start-up times).</label>
  <textarea id="out" readonly aria-label="Plan as plain text">${esc(planText())}</textarea></section>`}
 /* Keyboard focus survives a re-render (D1): before replacing the HTML, remember the focused control by its id, or
    by its data-* attributes (most buttons have no id), plus the caret position; afterwards focus the same control.
@@ -565,16 +575,21 @@ function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecov
   ${tierBtns?`<p class="muted">Or open another plan:</p><div class="row">${tierBtns}</div>`:''}
   <details><summary>Technical details</summary><pre class="mono">${esc(String(err&&err.message||err))}</pre></details></section>`}
 /* Messages: plain ones fade after 2.2 s, ones with Undo after 8 s; errors stay until closed (D2). */
-function toast(m,undo,err){const t=$('toast');t.classList.remove('err');
+function toast(m,undo,err){const t=$('toast');t.classList.remove('err');if(!undo)UNDO=null;
  if(undo||err){t.innerHTML=`${esc(m)} <button type="button" class="btn sm" data-act="${err?'toastClose':'undo'}">${err?'Close':'Undo'}</button>`;t.classList.add('act');if(err)t.classList.add('err')}else{t.textContent=m;t.classList.remove('act')}
- t.classList.add('show');clearTimeout(toast.h);if(!err)toast.h=setTimeout(()=>{t.classList.remove('show');t.classList.remove('act')},undo?8000:2200)}
+ t.classList.add('show');clearTimeout(toast.h);if(!err)toast.h=setTimeout(hideToast,undo?8000:2200)}
+/* A hidden toast keeps no button, and an Undo expires with it (review #2). */
+function hideToast(){const t=$('toast');for(const c of ['show','act','err'])t.classList.remove(c);if(t.querySelector&&t.querySelector('button'))t.innerHTML='';UNDO=null}
 const toastErr=m=>toast(m,false,true);
 /* One-step undo for destructive actions (A4): the stored copies of the affected tiers, taken just before the action. */
 let UNDO=null;
-function snapshot(label,tiers=[TIER]){save();const t={};tiers.forEach(k=>{let raw=null;try{raw=localStorage.getItem(planKey(k))}catch(e){}t[k]=raw});UNDO={label,tiers:t,tier:TIER}}
-function undo(){const u=UNDO;if(!u)return;UNDO=null;disarm();
- for(const [k,raw] of Object.entries(u.tiers)){if(raw==null){try{localStorage.removeItem(planKey(k))}catch(e){}continue}try{const p=JSON.parse(raw);p.rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(p))}catch(e){}}
- TIER=u.tier;loadState();render();toast(u.label+' undone')}
+/* The current tier is snapshotted from memory, so Undo also works while saves are failing (review #10). */
+function snapshot(label,tiers=[TIER]){save();const t={};tiers.forEach(k=>{let raw=null;if(k===TIER)raw=JSON.stringify(S);else try{raw=localStorage.getItem(planKey(k))}catch(e){}t[k]=raw});UNDO={label,tiers:t,tier:TIER}}
+/* Restored plans go through cleanPlan, so they are validated and keep rev first (review #7). */
+function undo(){const u=UNDO;if(!u)return;UNDO=null;disarm();let cur=null;
+ for(const [k,raw] of Object.entries(u.tiers)){if(raw==null){try{localStorage.removeItem(planKey(k))}catch(e){}continue}
+  try{const p=cleanPlan(k,JSON.parse(raw));p.rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(p));if(k===u.tier)cur=p}catch(e){}}
+ TIER=u.tier;loadState();if(cur){S=cur;LASTSAVED=''}render();toast(u.label+' undone')}
 /* Anything in this plan worth confirming before it is replaced: kit, name, partners or contacts. */
 const planHasData=p=>Object.keys(p.inv||{}).length>0||!!(p.who||'').trim()||(p.partners||[]).length>0||Object.values(p.contact||{}).some(m=>Object.values(m||{}).some(v=>String(v||'').trim()));
 
@@ -1087,8 +1102,8 @@ function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toastErr(
  if(!isObj(o)||o.app!=='pace-snap'||!isObj(o.plans))return toastErr('That file is not a PACE Snap save');
  if(typeof o.version==='number'&&o.version>PLAN_V)return toastErr('This file is from a newer version of PACE Snap. Reload the page to update, then try again.');
  /* Validate every plan first; only plans that pass are written to localStorage. */
- const mem={},drops={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const d=[];const c=cleanPlan(k,o.plans[k],d);if(d.length)drops[k]=d;if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
- if(!n)return toastErr(skip?'None of the plans in that file could be opened':'No plans found in that file');
+ const mem={},drops={};let n=0,skip=0,newer=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const d=[];const c=cleanPlan(k,o.plans[k],d);if(d.length)drops[k]=d;if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++;if(/newer version/.test(e.message))newer++}});
+ if(!n)return toastErr(newer?'This file is from a newer version of PACE Snap. Reload the page to update, then try again.':skip?'None of the plans in that file could be opened':'No plans found in that file');
  /* Only the tiers in the file are replaced (D6). If any of them already holds a plan, ask first. */
  save();const pl={mem,n,skip,tier:o.tier},hit=Object.keys(mem).filter(k=>{try{const r=localStorage.getItem(planKey(k));return r&&planHasData(JSON.parse(r))}catch(e){return false}});
  /* Ask first when the file replaces plans that have data, or when parts of it cannot be read (they are listed). */
@@ -1109,7 +1124,8 @@ function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G
  const H=['schema','exported','tier','plan_name','jurisdiction_or_region','prepared_by','plan_ready','gates_passed','gates_total','function','function_type','priority_tier','rto','reach_out_point','rung','asset','failure_paths','mode','monitoring','monitor_triggers','ready_within','schedule','last_tested','test_cadence','step_down_trigger','contact','answered_by','note'];
  /* Without contact details (the default, for compiling plans across organizations) the CSV keeps only the plan's
     structure: no plan name or area, no contacts, owners or reach-out points, and no free text a person typed
-    (modes, schedules, step-down triggers, test dates, notes, renamed functions or custom item names). */
+    (modes, schedules, step-down triggers, test dates, notes, renamed functions or custom item names). RTO and
+    "ready within" stay: they are plan timing (short fields such as "1 hour"), not personal or contact details. */
  const W='(withheld)',defName=f=>{const d=t.fns.find(x=>x.id===f.id);return d&&d.name===f.name},
   fnName=(f,i)=>inc||defName(f)?f.name:'Custom function '+(i+1),aName=a=>inc||!S.custom.some(c=>c.id===a.id)?a.name:'Custom item';
  const base=[ 'pace-snap-csv-1',now,t.label,inc?S.who:W,inc?S.base:W,inc?S.by:'',ready?'yes':'no',ok,G.length];
@@ -1147,6 +1163,7 @@ function loadSample(){const t=T(),keep=S.partners||[];S=fresh();S.sample=true;S.
 const ACT={
  sample:()=>{if(planHasData(S)&&!SAMPLEARM){SAMPLEARM=true;render();clearTimeout(ACT.h);ACT.h=setTimeout(()=>{SAMPLEARM=false;render()},5000);return}SAMPLEARM=false;snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
  undo:()=>undo(),
+ reload:()=>{try{window.location.reload()}catch(e){}},
  toastClose:()=>{const t=$('toast');for(const c of ['show','act','err'])t.classList.remove(c)},
  backupGet:()=>{const b=readBackup(TIER);if(!b)return toastErr('The backup is no longer on this device');let plan=null;try{plan=JSON.parse(b.raw)}catch(e){}
   dl(`PACE-Snap-${slug(T().label)}-original-${localDate(new Date(b.when))}.json`,plan?JSON.stringify({app:'pace-snap',version:PLAN_V,saved:b.when,tier:TIER,plans:{[TIER]:plan}},null,1):b.raw,'application/json');toast('Original downloaded')},
@@ -1212,9 +1229,15 @@ const CHG={
  fntype:t=>{const f=S.fns[+t.dataset.idx];f.type=t.value;delete S.manual[f.id];render()},
  theme:t=>{applyTheme(t.value);persist('pace-snap-theme',THEME)},
  fnpri:t=>{S.fns[+t.dataset.idx].pri=+t.value;render()}};
-document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){if(a.type!=='checkbox')e.preventDefault();ACT[a.dataset.act](a.dataset,a)}});
-document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');if(k.some(x=>BADKEY.has(x)||x===''))return;let o=S;for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=='object')o[k[i]]=dict();o=o[k[i]]}o[k[k.length-1]]=t.value;save();lightSoon()});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg)CHG[t.dataset.chg](t);else if(t.dataset.rer)setTimeout(render,0)}); /* after the focus has moved on, so render() keeps it there */
+/* Undo is for the action just taken: any other click, edit or change ends it (review #2). */
+const expireUndo=()=>{if(UNDO)hideToast()};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){if(a.type!=='checkbox')e.preventDefault();if(a.dataset.act!=='undo'&&a.dataset.act!=='toastClose')expireUndo();ACT[a.dataset.act](a.dataset,a)}});
+/* A typed edit that meets a newer copy from another tab is re-applied on top of it, field by field (review #5). */
+const bindSet=(k,v)=>{let o=S;for(let i=0;i<k.length-1;i++){if(!o[k[i]]||typeof o[k[i]]!=='object')o[k[i]]=dict();o=o[k[i]]}o[k[k.length-1]]=v};
+document.addEventListener('input',e=>{const t=e.target,b=t.dataset.bind;if(!b)return;const k=b.split('.');if(k.some(x=>BADKEY.has(x)||x===''))return;expireUndo();bindSet(k,t.value);
+ /* Fields addressed by list position (fns.N, alts.N) are not re-applied: the other tab's list may differ. */
+ if(save()==='conflict'&&!BLOCKED&&k[0]!=='fns'&&k[0]!=='alts'){bindSet(k,t.value);save();render();toast('This plan was changed in another tab. Your edit was applied to the latest version.')}lightSoon()});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg||t.dataset.rer)expireUndo();if(t.dataset.chg)CHG[t.dataset.chg](t);else if(t.dataset.rer)setTimeout(render,0)}); /* after the focus has moved on, so render() keeps it there */
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.classList&&e.target.classList.contains('fname')){e.preventDefault();e.target.blur();return}
  if($('onb').hidden)return;if(e.key==='Escape')onbClose();else if(e.key==='Tab'){const f=[...$('onbC').querySelectorAll('button,input,select,textarea,summary')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i===f.length-1)){e.preventDefault();f[0].focus()}}});
 $('onb').addEventListener('click',e=>{if(e.target===$('onb'))onbClose()});
@@ -1225,7 +1248,7 @@ $('ppfile').addEventListener('change',e=>{const fs=[...(e.target.files||[])];if(
 $('loadfile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>5e6)return toastErr('That file is too large');const r=new FileReader();r.onload=()=>loadFromText(String(r.result));r.onerror=()=>toastErr('Could not read that file');r.readAsText(f)});
 /* Another tab changed this tier's plan: show the new version here as well, without writing it back (A3). */
 window.addEventListener('storage',e=>{if(e.key!==planKey(TIER)||RECOVER===TIER)return;
- try{S=e.newValue?cleanPlan(TIER,JSON.parse(e.newValue)):fresh();KNOWNREV=storedRev(TIER);LASTSAVED=bodyOf(S);BAD=null;render();toast('Updated from another tab')}catch(err){}});
+ try{S=e.newValue?cleanPlan(TIER,JSON.parse(e.newValue)):fresh();KNOWNREV=storedRev(TIER);LASTSAVED=bodyOf(S);BAD=null;render();toast('Updated from another tab')}catch(err){block()}});
 /* Theme (D4): match the device (default), or force light or dark; remembered per device. */
 let THEME='system';
 function applyTheme(v){THEME=v==='light'||v==='dark'?v:'system';const r=document.documentElement;if(r&&r.dataset){if(THEME==='system')delete r.dataset.theme;else r.dataset.theme=THEME}}
