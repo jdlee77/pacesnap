@@ -258,14 +258,14 @@ const storeSize=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=
 /* Every write goes through persist(). The first failure (storage full or blocked) shows a banner that stays until a
    write succeeds again, because otherwise everything typed after that point is lost on reload without warning. */
 let SAVEFAIL=false;
-function persist(k,v){try{localStorage.setItem(k,v);if(SAVEFAIL){SAVEFAIL=false;saveWarn()}return true}catch(e){if(!SAVEFAIL){SAVEFAIL=true;saveWarn()}return false}}
+function persist(k,v){if(ERASED)return false;try{localStorage.setItem(k,v);if(SAVEFAIL){SAVEFAIL=false;saveWarn()}return true}catch(e){if(!SAVEFAIL){SAVEFAIL=true;saveWarn()}return false}}
 function saveWarn(){const b=$('savewarn');if(!b)return;b.hidden=!SAVEFAIL;
  b.innerHTML=SAVEFAIL?'<b>Changes are not being saved on this device.</b> The browser refused to store them (storage is full or blocked). Use <button type="button" class="btn sm" data-act="saveFile">Save progress</button> now to keep a copy.':''}
 const storedRev=k=>{let raw=null;try{raw=localStorage.getItem(planKey(k))}catch(e){}const m=raw&&/^\{"rev":(\d+)/.exec(raw);return raw?(m?+m[1]:0):-1};
 /* KNOWNREV: the stored revision this tab last read or wrote for the current tier. */
 let LASTSAVED='',LASTTIER='',KNOWNREV=-1;
 const bodyOf=p=>JSON.stringify({...p,rev:0});
-const save=()=>{if(RECOVER===TIER)return;if(LASTTIER!==TIER&&persist('pace-snap-tier',TIER))LASTTIER=TIER;const sr=storedRev(TIER);
+const save=()=>{if(RECOVER===TIER||ERASED)return;if(LASTTIER!==TIER&&persist('pace-snap-tier',TIER))LASTTIER=TIER;const sr=storedRev(TIER);
  /* Another tab wrote this plan after we read it: show its version instead of overwriting it. */
  if(sr>KNOWNREV&&sr>0){try{S=cleanPlan(TIER,JSON.parse(localStorage.getItem(planKey(TIER))));KNOWNREV=sr;LASTSAVED=bodyOf(S);render();toast('This plan was changed in another tab. Showing the latest version.')}catch(e){}return}
  const body=bodyOf(S);if(body===LASTSAVED&&sr<=KNOWNREV)return;
@@ -403,6 +403,7 @@ function renderHead(){const t=T();$('tierName').textContent='· '+t.label;
  <div class="tiers" role="tablist" aria-label="Plan tier">${Object.entries(TIERS).map(([k,v])=>`<button type="button" role="tab" data-act="tier" data-id="${k}" aria-selected="${k===TIER}">${v.label}</button>`).join('')}</div>
  <h1>${t.h1}</h1><p class="muted">${t.intro}</p>
  <div class="row g8"><button type="button" class="btn sm" data-act="help">Guided setup</button><button type="button" class="btn sm" data-act="saveFile">Save progress</button><button type="button" class="btn sm" data-act="loadFile">Load progress</button><button type="button" class="btn sm" data-act="allPdf">Download all plans (PDF)</button><button type="button" class="btn sm" data-act="sample">${SAMPLEARM?'Replace my plan? Click again':'Load sample plan'}</button></div>
+ ${PENDINGLOAD?`<div class="flag warn" role="alert"><b>Replace your ${esc(PENDINGLOAD.hit.map(k=>TIERS[k].label).join(', ').replace(/, ([^,]*)$/,' and $1'))} plan${PENDINGLOAD.hit.length===1?'':'s'} in this browser?</b> The file has ${PENDINGLOAD.n} plan${PENDINGLOAD.n===1?'':'s'}. Plans it does not include are kept.<div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="loadConfirm">Replace</button><button type="button" class="btn sm" data-act="loadCancel">Cancel</button></div></div>`:''}
  ${S.sample?`<div class="flag warn"><b>This is a sample plan</b> with made-up contacts, so you can see what a finished plan looks like. <div class="row g8 mt6"><button type="button" class="btn sm pri" data-act="clearSample">Clear sample and start my own</button></div></div>`:''}
  <div class="grid2">
   <label class="fld">${t.whoL}<input type="text" id="who" data-bind="who" placeholder="${esc(t.whoP)}" value="${esc(S.who)}"></label>
@@ -516,7 +517,7 @@ function renderReady(){if(!invList().length){$('ready').innerHTML='';return}
  <section class="card"><h3>First tests</h3><p class="muted">Dated from today by each rung's cadence. A test means a real two-way exchange with your far end, not a signal check.</p>
  <div class="tw"><table><thead><tr><th>Due</th><th>Function</th><th>Rung</th><th>Test</th></tr></thead><tbody>${tests.map(t=>`<tr><td class="mono">${localDate(t.d)}</td><td>${esc(t.f.name)}</td><td><span class="lvl sm ${t.r.l.c}">${t.r.l.k}</span></td><td>${esc(t.r.A.name)} on ${esc(t.r.contact||'(add contact)')}${T().owner?' by '+esc(t.r.owner||'(add owner)'):''}. Confirm two-way.</td></tr>`).join('')}</tbody></table></div></section>
  <section class="card"><h3>Share</h3><p class="muted">The <b>shared plan</b> is the one to give to others: how to reach you and when you are listening. The <b>planning report</b> adds the drills, gates, and reasoning for your own files.</p>
- <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button></div>
+ <div class="row"><button type="button" class="btn pri" data-act="pdf">Download shared plan (PDF)</button><button type="button" class="btn" data-act="pdfFull">Planning report (PDF)</button><button type="button" class="btn" data-act="allPdf">All plans (one PDF)</button><button type="button" class="btn" data-act="csv">Export CSV</button><button type="button" class="btn" data-act="copy">Copy as text</button><button type="button" class="btn" data-act="reset">${RESETARM?'Erase this plan? Click again':'Start over'}</button><button type="button" class="btn" data-act="eraseAll">${ERASEARM?'Erase every plan and partner on this device? Click again':'Erase all data on this device'}</button></div>
  <label class="row g6 fs13"><input type="checkbox" data-act="csvc" ${CSVC?'checked':''}> Include names and contact details in the CSV: plan name and area, numbers, frequencies, call signs, owners, reach-out points, modes, schedules, triggers, test dates and notes. Leave off when compiling plans across organizations.</label>
  <textarea id="out" readonly aria-label="Plan as plain text">${esc(planText())}</textarea></section>`}
 function render(){if(BAD&&BAD.tier===TIER)return showRecovery(BAD.err);
@@ -534,7 +535,16 @@ function showRecovery(err){if(err!==undefined)showRecovery.err=err;err=showRecov
   <div class="row"><button type="button" class="btn pri" data-act="recoverExport">Download raw data</button><button type="button" class="btn" data-act="recoverReset">${RECOVERARM?'Erase the '+esc(t.label.toLowerCase())+' plan? Click again':'Reset this plan'}</button><button type="button" class="btn" data-act="loadFile">Load progress</button></div>
   ${tierBtns?`<p class="muted">Or open another plan:</p><div class="row">${tierBtns}</div>`:''}
   <details><summary>Technical details</summary><pre class="mono">${esc(String(err&&err.message||err))}</pre></details></section>`}
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2200)}
+function toast(m,undo){const t=$('toast');if(undo){t.innerHTML=`${esc(m)} <button type="button" class="btn sm" data-act="undo">Undo</button>`;t.classList.add('act')}else{t.textContent=m;t.classList.remove('act')}
+ t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>{t.classList.remove('show');t.classList.remove('act')},undo?8000:2200)}
+/* One-step undo for destructive actions (A4): the stored copies of the affected tiers, taken just before the action. */
+let UNDO=null;
+function snapshot(label,tiers=[TIER]){save();const t={};tiers.forEach(k=>{let raw=null;try{raw=localStorage.getItem(planKey(k))}catch(e){}t[k]=raw});UNDO={label,tiers:t,tier:TIER}}
+function undo(){const u=UNDO;if(!u)return;UNDO=null;disarm();
+ for(const [k,raw] of Object.entries(u.tiers)){if(raw==null){try{localStorage.removeItem(planKey(k))}catch(e){}continue}try{const p=JSON.parse(raw);p.rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(p))}catch(e){}}
+ TIER=u.tier;loadState();render();toast(u.label+' undone')}
+/* Anything in this plan worth confirming before it is replaced: kit, name, partners or contacts. */
+const planHasData=p=>Object.keys(p.inv||{}).length>0||!!(p.who||'').trim()||(p.partners||[]).length>0||Object.values(p.contact||{}).some(m=>Object.values(m||{}).some(v=>String(v||'').trim()));
 
 /* ================= export ================= */
 function planText(){const Fs=activeFns();let t=`HOW TO REACH ${S.who||'(name)'} (${T().label} PACE plan)\n${T().baseL}: ${S.base||'(not set)'}${T().owner?'\nPrepared by: '+(S.by||'(not set)'):''}\nUpdated ${localDate()}\nTry the methods in order, P to E.\n`;
@@ -704,7 +714,13 @@ const ppOn=()=>PP_TIERS.has(TIER);
 const ppList=()=>{S.partners=S.partners||[];return S.partners};
 const ppToday=()=>localDate();
 const ppOverdue=p=>!!p.review&&/^\d{4}-\d{2}-\d{2}$/.test(p.review)&&p.review<ppToday();
-const ppKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+/* Partner identity (A6): the organization name, NFKC-normalized, case-folded, whitespace collapsed. Only an exact match
+   is the same partner. ppLoose (letters and digits only) finds near-duplicates, which are flagged, never merged. */
+const ppKey=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+const ppLoose=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const ppSimilar=p=>{const l=ppLoose(p.org);return l?ppList().filter(x=>x!==p&&ppLoose(x.org)===l&&ppKey(x.org)!==ppKey(p.org)):[]};
+const ppReady=p=>String(p.status||'').toLowerCase()==='ready';
+const ISO=/^\d{4}-\d{2}-\d{2}$/;
 /* RFC 4180 CSV: quoted fields, doubled quotes, CR/LF line ends, optional BOM. */
 function parseCSV(txt){const rows=[];let row=[],f='',q=false,i=0;txt=String(txt).replace(/^﻿/,'');
  for(;i<txt.length;i++){const c=txt[i];
@@ -712,41 +728,50 @@ function parseCSV(txt){const rows=[];let row=[],f='',q=false,i=0;txt=String(txt)
   if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
  if(f!==''||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()!==''))}
 /* Undo the spreadsheet-formula guard ('=..., '+..., '<TAB>...) that csvCell adds. */
-const unguard=v=>/^'[=+\-@\t\r]/.test(v)?v.slice(1):v;
+const unguard=v=>/^'+[=+\-@\t\r]/.test(v)?v.slice(1):v;
 function ppParse(txt){const rows=parseCSV(txt);if(!rows.length)throw new Error('The file is empty');
  const H=rows[0].map(h=>h.trim().toLowerCase()),ix=Object.fromEntries(PP_COLS.map(c=>[c,H.indexOf(c)]));
  if(ix.schema<0||ix.organization<0||ix.rung<0||ix.contact_24_7<0)throw new Error('That is not a PACE Snap public safety contact sheet');
  const by=new Map();
- rows.slice(1).forEach(r=>{const g=c=>ix[c]<0?'':unguard(String(r[ix[c]]??'').trim()).slice(0,500);if(g('schema')!==PP_SCHEMA)return;const org=g('organization');if(!org)return;
-  const k=ppKey(org);if(!by.has(k))by.set(k,{org,level:g('plan_level'),area:'',exported:g('exported'),review:g('review_by'),status:g('status'),auth:'',verify:'',caps:[],rungs:[],locs:[]});const p=by.get(k);
-  const rung=g('rung');
-  if(PP_RUNGS.includes(rung)){if(p.rungs.length<4&&!p.rungs.some(x=>x.rung===rung))p.rungs.push({rung,method:g('method'),contact:g('contact_24_7'),mon:g('monitoring'),by:g('answered_by'),next:g('notes')});
+ /* Rung names and status are matched case-insensitively. Rungs with no method and no contact (the exporter writes a
+    row for every rung, filled or not) are dropped; a company whose sheet has none left is kept and flagged. */
+ let newer=0;const used=new Set();
+ rows.slice(1).forEach(r=>{const g=c=>ix[c]<0?'':unguard(String(r[ix[c]]??'').trim()).slice(0,500);
+  const sv=/^pace-snap-responder-(\d+)$/i.exec(g('schema'));if(!sv)return;if(+sv[1]!==1){if(+sv[1]>1)newer=Math.max(newer,+sv[1]);return}
+  const org=g('organization');if(!org)return;
+  const k=ppKey(org);if(!by.has(k))by.set(k,{org,level:g('plan_level'),area:'',exported:g('exported'),review:g('review_by'),status:g('status').toLowerCase(),auth:'',verify:'',caps:[],rungs:[],locs:[]});const p=by.get(k);
+  const rl=g('rung').toLowerCase(),rung=PP_RUNGS.find(x=>x.toLowerCase()===rl);
+  if(rung){used.add(p);if(p.rungs.length<4&&!p.rungs.some(x=>x.rung===rung)&&(g('method')||g('contact_24_7')))p.rungs.push({rung,method:g('method'),contact:g('contact_24_7'),mon:g('monitoring'),by:g('answered_by'),next:g('notes')});
    if(!p.area)p.area=g('address');if(!p.auth)p.auth=g('can_authorize');if(!p.verify)p.verify=g('verification');if(!p.caps.length&&g('capabilities'))p.caps=g('capabilities').split('|').map(s=>s.trim()).filter(Boolean)}
-  else if(rung==='Site'&&p.locs.length<50)p.locs.push({name:g('location'),addr:g('address'),contact:g('contact_24_7'),notes:g('notes')})});
- const out=[...by.values()].filter(p=>p.rungs.length);out.forEach(p=>p.rungs.sort((a,b)=>PP_RUNGS.indexOf(a.rung)-PP_RUNGS.indexOf(b.rung)));
- if(!out.length)throw new Error('No company contacts found in that file');return out}
-function ppImport(texts){let add=0,upd=0,bad=0;const L=ppList();
+  else if(rl==='site'&&p.locs.length<50){used.add(p);p.locs.push({name:g('location'),addr:g('address'),contact:g('contact_24_7'),notes:g('notes')})}});
+ const out=[...by.values()].filter(p=>used.has(p));out.forEach(p=>p.rungs.sort((a,b)=>PP_RUNGS.indexOf(a.rung)-PP_RUNGS.indexOf(b.rung)));
+ if(!out.length)throw new Error(newer?`That contact sheet uses a newer format (pace-snap-responder-${newer}). Reload PACE Snap to update it, then try again.`:'No company contacts found in that file');return out}
+function ppImport(texts){snapshot('Partner import');let add=0,upd=0,bad=0;const L=ppList();PPDEL='';
  let why='';texts.forEach(t=>{let ps;try{ps=ppParse(t)}catch(e){bad++;why=e.message;return}
   ps.forEach(p=>{p.imported=ppToday();const i=L.findIndex(x=>ppKey(x.org)===ppKey(p.org));if(i>=0){L[i]=p;upd++}else{L.push(p);add++}})});
  L.sort((a,b)=>a.org.localeCompare(b.org));render();
  if(storeSize()>STORE_WARN)setTimeout(()=>toast('Browser storage for this site is nearly full. Use Save progress to keep a copy, and remove partners you no longer need.'),2400);
- const msg=[add?add+' partner'+(add===1?'':'s')+' added':'',upd?upd+' updated':'',bad?(add||upd?`${bad} file${bad===1?'':'s'} skipped (not a contact sheet)`:why):''].filter(Boolean).join(', ');if(msg)toast(msg)}
-function ppFlags(p){const f=[];if(p.status!=='ready')f.push(['bad','The company marked this sheet as a draft. Some numbers may not be staffed 24/7 or may be public.']);
+ const msg=[add?add+' partner'+(add===1?'':'s')+' added':'',upd?upd+' updated':'',bad?(add||upd?`${bad} file${bad===1?'':'s'} skipped (not a contact sheet)`:why):''].filter(Boolean).join(', ');const sim=L.filter(p=>ppSimilar(p).length).length;if(msg)toast(msg+(sim?`. ${sim} have very similar names: check them`:''),add+upd>0&&!!UNDO)}
+function ppFlags(p){const f=[];if(!ppReady(p))f.push(['bad','The company marked this sheet as a draft. Some numbers may not be staffed 24/7 or may be public.']);
+ if(!p.rungs.some(r=>(r.contact||'').trim()))f.push(['bad','This sheet has no contact numbers. Ask the company for a completed sheet.']);
  if(ppOverdue(p))f.push(['bad',`Overdue for review since ${p.review}. Ask ${p.org} for a fresh sheet before relying on it.`]);
+ if(!p.review)f.push(['warn','No review-by date. Ask the company when the sheet should be checked again.']);
+ else if(!ISO.test(p.review))f.push(['warn',`The review-by date "${p.review}" is not a date PACE Snap can read (YYYY-MM-DD), so it can't warn you when the sheet is overdue.`]);
+ const sim=ppSimilar(p);if(sim.length)f.push(['warn',`Another partner has a very similar name (${sim.map(x=>x.org).join('; ')}). Check they are different companies before relying on either.`]);
  if(!p.verify)f.push(['warn','No caller verification is listed. Agree one with the company.']);return f}
-function renderPartners(){const el=$('partners');if(!ppOn()){el.innerHTML='';return}const L=ppList(),od=L.filter(p=>ppOverdue(p)||p.status!=='ready').length;
+function renderPartners(){const el=$('partners');if(!ppOn()){el.innerHTML='';return}const L=ppList(),od=L.filter(p=>ppOverdue(p)||!ppReady(p)).length;
  el.innerHTML=`<section class="card"><h2><span class="n">6</span>Private-sector partners</h2>
  <p class="muted">Import the public safety contact sheets that companies, sector groups and business EOCs export from PACE Snap for Business Continuity. They hold each company's 24/7, non-public numbers, in the order to try them. They are numbers <b>you</b> use to reach partners, so they stay out of your shared plan, its CSV and the plain-text copy.</p>
  <div class="row g8"><button type="button" class="btn pri sm" data-act="ppImport">Import contact sheets (CSV)</button>${L.length?`<button type="button" class="btn sm" data-act="ppPdf">Partner directory (PDF)</button><button type="button" class="btn sm" data-act="ppCsv">Partner directory (CSV)</button>`:''}<span class="chip">${L.length} partner${L.length===1?'':'s'}</span></div>
  ${od?`<div class="flag warn">${od} partner sheet${od===1?' needs':'s need'} attention: draft or overdue for review.</div>`:''}
  ${L.length?'':'<div class="tip"><b>No partners yet.</b> Ask the companies in your area to fill in the <b>Public safety contact sheet</b> in PACE Snap for Business Continuity and send you the CSV. You can select several files at once, or a combined directory from another office.</div>'}
- ${L.map((p,i)=>`<details class="pp"${L.length<=3?' open':''}><summary><b>${esc(p.org)}</b> <span class="chip">${esc(p.level||'Company')}</span> <span class="chip ${p.status==='ready'&&!ppOverdue(p)?'okc':'noc'}">${p.status!=='ready'?'Draft':ppOverdue(p)?'Overdue':'Review by '+esc(p.review||'?')}</span></summary>
+ ${L.map((p,i)=>`<details class="pp"${L.length<=3?' open':''}><summary><b>${esc(p.org)}</b> <span class="chip">${esc(p.level||'Company')}</span> <span class="chip ${ppReady(p)&&!ppOverdue(p)?'okc':'noc'}">${!ppReady(p)?'Draft':ppOverdue(p)?'Overdue':'Review by '+esc(p.review||'?')}</span></summary>
   <div class="ppb">${ppFlags(p).map(f=>`<div class="flag ${f[0]}">${esc(f[1])}</div>`).join('')}
   <div class="tw"><table><thead><tr><th></th><th>24/7 contact</th><th>Method</th><th>Monitored</th><th>Answered by</th></tr></thead><tbody>${p.rungs.map(r=>{const l=LEVELS[PP_RUNGS.indexOf(r.rung)];return `<tr><td><span class="lvl sm ${l.c}">${l.k}</span></td><td><b>${esc(r.contact||'(not set)')}</b></td><td>${esc(r.method)}</td><td>${esc(r.mon)}</td><td>${esc(r.by)}</td></tr>`}).join('')}</tbody></table></div>
   <div class="grid2"><div><span class="eyebrow">Who answers / can authorize</span><div>${esc(p.auth||'(not given)')}</div></div><div><span class="eyebrow">How they verify you</span><div>${esc(p.verify||'(not given)')}</div></div></div>
   ${p.caps.length?`<div><span class="eyebrow">They can help with</span><ul class="alts">${p.caps.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
   ${p.locs.length?`<div class="tw"><table><thead><tr><th>Site</th><th>Address</th><th>On-site 24/7</th><th>Before you arrive</th></tr></thead><tbody>${p.locs.map(l=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.addr)}</td><td>${esc(l.contact)}</td><td>${esc(l.notes)}</td></tr>`).join('')}</tbody></table></div>`:''}
-  <div class="row g8"><span class="muted fs125">${esc(p.area||'')}${p.area?' · ':''}Exported ${esc(p.exported||'?')} · imported ${esc(p.imported||'?')}</span><button type="button" class="btn sm" data-act="ppDel" data-idx="${i}">${PPDEL===i?'Remove? Click again':'Remove'}</button></div></div></details>`).join('')}
+  <div class="row g8"><span class="muted fs125">${esc(p.area||'')}${p.area?' · ':''}Exported ${esc(p.exported||'?')} · imported ${esc(p.imported||'?')}</span><button type="button" class="btn sm" data-act="ppDel" data-k="${esc(ppKey(p.org))}">${PPDEL===ppKey(p.org)?'Remove? Click again':'Remove'}</button></div></div></details>`).join('')}
  <div class="flag warn">Partner numbers are not for public release. Keep exports of this directory inside public safety.</div></section>`}
 function buildPPCSV(){const rows=[PP_COLS];ppList().forEach(p=>{const base=[PP_SCHEMA,p.exported||'',p.review||'',p.status||'',p.org,p.level||''];
  p.rungs.forEach(r=>rows.push([...base,'(all locations)',p.area||'',r.rung,r.method,r.contact,r.mon,r.by,p.auth||'',p.verify||'',p.caps.join(' | '),r.next||'']));
@@ -763,7 +788,7 @@ function buildPPPDF(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',
  const pill='PUBLIC SAFETY USE ONLY';doc.setFont('helvetica','bold');doc.setFontSize(8.5);const pw=doc.getTextWidth(pill)+22;doc.setFillColor(...C.bad);doc.roundedRect(W-M-pw,30,pw,22,4,4,'F');doc.setTextColor(...C.white);doc.text(pill,W-M-pw/2,44.5,{align:'center'});
  y=128;doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...C.ink);doc.text(doc.splitTextToSize('24/7 non-public numbers that companies gave to public safety. Call in order, P to E. Give your name, agency and a callback through your dispatch center. Do not publish or share outside public safety.',CW),M,y);y+=34;
  L.forEach(p=>{ensure(150);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(...C.ink);doc.text(pdfSafe(p.org),M,y,{maxWidth:CW-170});
-  const od=ppOverdue(p),dr=p.status!=='ready';doc.setFontSize(8.5);doc.setTextColor(...(od||dr?C.bad:C.muted));doc.text(dr?'DRAFT SHEET':od?'OVERDUE: review by '+pdfSafe(p.review):'Review by '+pdfSafe(p.review||'?'),W-M,y,{align:'right'});
+  const od=ppOverdue(p),dr=!ppReady(p);doc.setFontSize(8.5);doc.setTextColor(...(od||dr?C.bad:C.muted));doc.text(dr?'DRAFT SHEET':od?'OVERDUE: review by '+pdfSafe(p.review):'Review by '+pdfSafe(p.review||'?'),W-M,y,{align:'right'});
   doc.setDrawColor(...C.accent);doc.setLineWidth(1.5);doc.line(M,y+5,M+30,y+5);doc.setDrawColor(...C.line);doc.setLineWidth(.5);doc.line(M+30,y+5,W-M,y+5);y+=12;
   doc.autoTable({...base,startY:y,head:[['','24/7 contact','Method','Monitored','Answered by']],body:p.rungs.map(r=>[r.rung[0],pdfSafe(r.contact),pdfSafe(r.method),pdfSafe(r.mon),pdfSafe(r.by)]),
    columnStyles:{0:{cellWidth:22,halign:'center',fontStyle:'bold',fontSize:11},1:{cellWidth:150,fontStyle:'bold',fontSize:10}},didParseCell:d=>{if(d.section==='body'&&d.column.index===0)d.cell.styles.fillColor=C.lv[PP_RUNGS.indexOf(p.rungs[d.row.index].rung)]}});y=doc.lastAutoTable.finalY+4;
@@ -780,10 +805,12 @@ async function exportPPPDF(btn){const label=btn&&btn.textContent;if(btn){btn.dis
  try{await loadPdfLibs()}catch(e){toast('Couldn\'t load the PDF engine. Reload the page and try again.');if(btn){btn.disabled=false;btn.textContent=label}return}
  try{buildPPPDF().save(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.pdf`);toast('Directory downloaded. Public safety use only.')}catch(e){console.error(e);toast('PDF export failed: '+e.message)}
  if(btn){btn.disabled=false;btn.textContent=label}}
-let PPDEL=-1;
+let PPDEL='';
 /* ================= events ================= */
 /* ================= onboarding, save/load, csv ================= */
-let CSVC=false,ONB=0,SAMPLEARM=false,RESETARM=false;
+let CSVC=false,ONB=0,SAMPLEARM=false,RESETARM=false,WZSAMPLEARM=false,ERASEARM=false,ERASED=false,PENDINGLOAD=null;
+/* Pending two-click confirmations belong to the plan they were armed on, so a tier switch or undo drops them. */
+const disarm=()=>{SAMPLEARM=RESETARM=WZSAMPLEARM=ERASEARM=false;PPDEL='';PENDINGLOAD=null};
 /* ---- guided setup: learn the app by building your Personal PACE plan ---- */
 const WZ=[
  {n:'You',t:'Let\'s build your Personal PACE plan'},
@@ -818,7 +845,7 @@ function wzBody(){const T_=T();
  case 0:return `<p>In about ten minutes you will learn how PACE Snap works by building <b>your own plan</b>. Each step teaches one idea and asks for one thing. Everything saves as you go, so you can leave and pick up later with <b>Guided setup</b>.</p>
   <div class="grid2"><label class="fld">Name or call sign<input type="text" data-w="who" value="${esc(S.who)}" placeholder="${esc(T_.whoP)}"></label><label class="fld">Home base / area<input type="text" data-w="base" value="${esc(S.base)}" placeholder="${esc(T_.baseP)}"></label></div>
   <p class="muted">This appears at the top of the plan you share.</p>
-  <div class="row g8"><button type="button" class="btn sm" data-act="wzSample">Just show me a finished sample plan</button></div>`;
+  <div class="row g8"><button type="button" class="btn sm" data-act="wzSample">${WZSAMPLEARM?'Replace your plan with the sample? Click again':'Just show me a finished sample plan'}</button></div>`;
  case 1:return `<p>PACE is a military-derived method. Instead of improvising when something fails, you decide in advance what comes next.</p>
   <div class="lad">${LEVELS.map(l=>`<div><span class="lvl ${l.c}">${l.k}</span><span><b>${l.name}</b>: ${({P:'your everyday method (cell, VoIP, email)',A:'a common backup on a different path (a second carrier, SMS)',C:'a strategic fallback (satellite, a different location)',E:'the last resort (HF radio, SHARES, mesh, a runner)'})[l.k]}</span></div>`).join('')}</div>
   <ul><li><b>Plan for losing what you depend on</b>, not for one kind of incident. A good plan is all-hazards.</li><li><b>Each rung needs its own failure path.</b> Two methods on the same tower, power feed or internet link are really one method.</li><li><b>Reachable means monitored.</b> A number nobody is watching is not a contact.</li><li><b>Untested is unproven.</b> At the end you will have a plan that is ready for testing, not yet trusted.</li></ul>
@@ -926,8 +953,8 @@ function cleanPartners(v){const out=[],seen=new Set();
  for(const p of vArr(v,500)){if(!isObj(p))continue;const org=vStr(p.org).trim();if(!org||seen.has(ppKey(org)))continue;
   const rungs=[];for(const r of vArr(p.rungs,4)){if(!isObj(r)||!PP_RUNGS.includes(r.rung)||rungs.some(x=>x.rung===r.rung))continue;
    rungs.push({rung:r.rung,method:vStr(r.method),contact:vStr(r.contact),mon:vStr(r.mon),by:vStr(r.by),next:vStr(r.next)})}
-  if(!rungs.length)continue;rungs.sort((a,b)=>PP_RUNGS.indexOf(a.rung)-PP_RUNGS.indexOf(b.rung));seen.add(ppKey(org));
-  out.push({org,rungs,level:vStr(p.level),area:vStr(p.area),exported:vStr(p.exported),review:vStr(p.review),status:vStr(p.status),imported:vStr(p.imported),auth:vStr(p.auth),verify:vStr(p.verify),
+  rungs.sort((a,b)=>PP_RUNGS.indexOf(a.rung)-PP_RUNGS.indexOf(b.rung));seen.add(ppKey(org));
+  out.push({org,rungs,level:vStr(p.level),area:vStr(p.area),exported:vStr(p.exported),review:vStr(p.review),status:vStr(p.status).toLowerCase(),imported:vStr(p.imported),auth:vStr(p.auth),verify:vStr(p.verify),
    caps:vArr(p.caps,50).filter(c=>typeof c==='string').map(c=>c.slice(0,500)),
    locs:vArr(p.locs,50).filter(isObj).map(l=>({name:vStr(l.name),addr:vStr(l.addr),contact:vStr(l.contact),notes:vStr(l.notes)}))})}
  return out}
@@ -973,14 +1000,19 @@ function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('Th
  /* Validate every plan first; only plans that pass are written to localStorage. */
  const mem={};let n=0,skip=0;Object.keys(TIERS).forEach(k=>{if(!own(o.plans,k)||!isObj(o.plans[k]))return;try{const c=cleanPlan(k,o.plans[k]);if(!planWorks(k,c))throw new Error('dry run failed');mem[k]=c;n++}catch(e){skip++}});
  if(!n)return toast(skip?'None of the plans in that file could be opened':'No plans found in that file');
+ /* Only the tiers in the file are replaced (D6). If any of them already holds a plan, ask first. */
+ save();const pl={mem,n,skip,tier:o.tier},hit=Object.keys(mem).filter(k=>{try{const r=localStorage.getItem(planKey(k));return r&&planHasData(JSON.parse(r))}catch(e){return false}});
+ if(hit.length){disarm();PENDINGLOAD={...pl,hit};render();window.scrollTo({top:0});return}
+ applyLoad(pl)}
+function applyLoad(pl){const {mem,n,skip}=pl;snapshot('Load progress',Object.keys(mem));
  Object.keys(mem).forEach(k=>{mem[k].rev=Math.max(0,storedRev(k))+1;persist(planKey(k),JSON.stringify(mem[k]))});
- TIER=own(mem,o.tier)?o.tier:Object.keys(mem)[0];loadState();if(mem[TIER])S=mem[TIER];render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`+(skip?`, skipped ${skip} that could not be opened`:''))}
+ TIER=own(mem,pl.tier)?pl.tier:Object.keys(mem)[0];loadState();render();window.scrollTo({top:0});toast(`Loaded ${n} plan${n===1?'':'s'}`+(skip?`, skipped ${skip} that could not be opened`:''),true)}
 /* Dry run: build the plan text and CSV for a cleaned plan in memory, so a file that would break the app is never stored. */
 function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS,oK=AUTOKEY;try{TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();planText();buildCSV(true);return true}
  catch(e){console.error(e);return false}finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA;AUTOKEY=oK}}
 /* Spreadsheet formula guard (OWASP): prefix ' to every cell that starts with = + - @ TAB or CR, phone numbers included,
    so Excel never evaluates one (it would turn +1-503-555-0123 into -1180). The partner importer removes it again (unguard). */
-function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csvCell(v){v=String(v??'');if(/^'*[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 /* The file name carries the plan name only when the CSV does. */
 const csvName=inc=>`PACE-Snap-${slug(T().label)}-${inc?slug(S.who)+'-':''}${localDate()}.csv`;
 function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G.every(g=>g.ok),now=localDate();
@@ -1005,7 +1037,7 @@ function sampleContact(a,n){const p=a.path;
  if(p.includes('mesh'))return `Mesh channel EXAMPLE-${n}`;
  if(p.includes('net')||p.includes('fiber')||p.includes('isp'))return `duty${n}@example.org`;
  return `EXAMPLE contact ${n}`}
-function loadSample(){const t=T();S=fresh();S.sample=true;
+function loadSample(){const t=T(),keep=S.partners||[];S=fresh();S.sample=true;S.partners=keep;
  const nm={personal:'SAMPLE - Example Planner',unit:'SAMPLE - Example Strike Team',agency:'SAMPLE - Example County Emergency Management',state:'SAMPLE - Example State Emergency Management',region:'SAMPLE - Example Regional Group'}[TIER];
  S.who=nm;S.base='Example jurisdiction';S.by='Example Planner, Comms Lead';
  allAssets().forEach(a=>S.inv[a.id]=true);computeAutos();
@@ -1018,16 +1050,22 @@ function loadSample(){const t=T();S=fresh();S.sample=true;
   (S.tested[f.id]=S.tested[f.id]||dict())[r.id]=d})});
  const rest=allAssets().filter(a=>!used.has(a.id)&&['att','vz','tmo','net','wire','starlink','iridium','mesh','hf'].some(p=>a.path.includes(p)));
  const seen=new Set();rest.forEach(a=>{const k=a.path.join('+');if(seen.has(k)||S.alts.length>=4)return;seen.add(k);S.alts.push({id:a.id,contact:sampleContact(a,n++),note:'Spare method'})});
- if(PP_TIERS.has(TIER)){const rv=localDate(new Date(Date.now()+60*864e5));S.partners=[{org:'SAMPLE - Example Logistics, Inc.',level:'Company',area:'Example location',exported:d,review:rv,status:'ready',imported:d,auth:'Security operations supervisor: site access, shutoffs, release of video',verify:'They call back through your dispatch center\'s published line before giving codes or hazmat details',caps:['Site access, keys and gate codes','Hazardous materials and chemical inventory','Resources we can offer (fuel, generators, vehicles, water, space)'],
+ if(PP_TIERS.has(TIER)&&!keep.length){const rv=localDate(new Date(Date.now()+60*864e5));S.partners=[{org:'SAMPLE - Example Logistics, Inc.',level:'Company',area:'Example location',exported:d,review:rv,status:'ready',imported:d,auth:'Security operations supervisor: site access, shutoffs, release of video',verify:'They call back through your dispatch center\'s published line before giving codes or hazmat details',caps:['Site access, keys and gate codes','Hazardous materials and chemical inventory','Resources we can offer (fuel, generators, vehicles, water, space)'],
   rungs:[{rung:'Primary',method:'Security operations center line',contact:'(555) 010-500',mon:'Always (24/7)',by:'SOC supervisor'},{rung:'Alternate',method:'SOC backup line (other carrier)',contact:'(555) 010-501',mon:'Always (24/7)',by:'SOC supervisor'},{rung:'Contingency',method:'Iridium satellite phone',contact:'+8816 555 0500',mon:'Always (24/7)',by:'Duty manager'},{rung:'Emergency',method:'Liaison seat at the government EOC',contact:'Private-sector desk, EOC',mon:'Always (24/7)',by:'Company liaison'}],
   locs:[{name:'Example Distribution Center',addr:'100 Example Way, Example City',contact:'(555) 010-300',notes:'Knox box at main gate. Ammonia refrigeration in building B.'}]}]}
  gates().forEach(g=>{if(g.att)S.attest[g.att]=true});
  S.tab=activeFns()[0].id;render();window.scrollTo({top:0})}
 const ACT={
- sample:()=>{const has=invList().length||S.who;if(has&&!SAMPLEARM){SAMPLEARM=true;render();clearTimeout(ACT.h);ACT.h=setTimeout(()=>{SAMPLEARM=false;render()},5000);return}SAMPLEARM=false;loadSample();toast('Sample plan loaded')},
+ sample:()=>{if(planHasData(S)&&!SAMPLEARM){SAMPLEARM=true;render();clearTimeout(ACT.h);ACT.h=setTimeout(()=>{SAMPLEARM=false;render()},5000);return}SAMPLEARM=false;snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
+ undo:()=>undo(),
+ loadConfirm:()=>{const p=PENDINGLOAD;PENDINGLOAD=null;if(p)applyLoad(p)},
+ loadCancel:()=>{PENDINGLOAD=null;render();toast('Nothing was loaded')},
+ eraseAll:()=>{if(!ERASEARM){ERASEARM=true;render();clearTimeout(ACT.eh);ACT.eh=setTimeout(()=>{ERASEARM=false;render()},5000);return}ERASEARM=false;ERASED=true;
+  try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('pace-snap'))localStorage.removeItem(k)}}catch(e){}
+  toast('All PACE Snap data on this device was erased');try{window.location.reload()}catch(e){}},
  allPdf:(d,el)=>exportAll(el),
  help:()=>onbOpen(),onbClose:()=>onbClose(),onbNext:()=>wzGo(ONB+1),onbBack:()=>wzGo(ONB-1),onbGo:d=>wzGo(+d.i),
- wzSample:()=>{onbClose();loadSample();toast('Sample plan loaded')},
+ wzSample:()=>{if(planHasData(S)&&!WZSAMPLEARM){WZSAMPLEARM=true;wzRender();clearTimeout(ACT.wh);ACT.wh=setTimeout(()=>{WZSAMPLEARM=false;if(!$('onb').hidden)wzRender()},5000);return}WZSAMPLEARM=false;onbClose();snapshot('Sample plan');loadSample();toast('Sample plan loaded',true)},
  wzFn:d=>{S.fns[+d.idx].on=!S.fns[+d.idx].on;wzSync()},
  wzFnAdd:d=>{const n=(d.n||($('w-newfn').value||'')).trim();if(!n)return toast('Name the reason first');const id='f'+Date.now();S.fns.push({id,name:n,type:d.n?'any':$('w-newtype').value,on:true,custom:true});wzSync()},
  wzInv:d=>{if(S.inv[d.id]){delete S.inv[d.id];dropFromLadders(d.id)}else S.inv[d.id]=true;wzSync()},
@@ -1042,16 +1080,16 @@ const ACT={
  saveFile:()=>saveFile(),loadFile:()=>{$('loadfile').value='';$('loadfile').click()},
  csv:()=>{dl(csvName(CSVC),buildCSV(CSVC),'text/csv;charset=utf-8');toast(CSVC?'CSV exported with contact details and names':'CSV exported without names, contacts or notes')},
  csvc:(d,el)=>{CSVC=el.checked},
- tier:d=>{if(d.id===TIER||!own(TIERS,d.id))return;save();TIER=d.id;loadState();render();window.scrollTo({top:0});toast(T().label+' plan')},
+ tier:d=>{if(d.id===TIER||!own(TIERS,d.id))return;save();disarm();TIER=d.id;loadState();render();window.scrollTo({top:0});toast(T().label+' plan')},
  inv:d=>{if(S.inv[d.id]){delete S.inv[d.id];dropFromLadders(d.id)}else S.inv[d.id]=true;render()},
- clearKit:()=>{S.inv=dict();S.manual=dict();render();toast('Kit cleared. Pick your gear.')},
+ clearKit:()=>{snapshot('Clear kit');S.inv=dict();S.manual=dict();render();toast('Kit cleared',true)},
  addAsset:d=>{const gi=d.gi,n=($('cn-'+gi).value||'').trim();if(!n)return toast('Name the item first');
   const groups=[...new Set(allAssets().map(a=>a.g))];let g=gi==='new'?($('cg-new').value||'').trim()||'Your additions':groups[+gi];if(!g)return;
   const cond=[...document.querySelectorAll('.cc-'+gi+':checked')].map(c=>c.value);const id='x'+Date.now();
   S.custom.push({id,g,name:n,path:[$('cp-'+gi).value],cond,r:[2,2,2,2],bw:3,m:($('cm-'+gi).value||'').trim(),note:'Added by you.'});S.inv[id]=true;render();toast('Added to '+g)},
- delAsset:d=>{S.custom=S.custom.filter(a=>a.id!==d.id);delete S.inv[d.id];S.alts=(S.alts||[]).filter(x=>x.id!==d.id);Object.keys(S.manual).forEach(f=>{if(JSON.stringify(S.manual[f]).includes(d.id))delete S.manual[f]});render();toast('Item removed')},
+ delAsset:d=>{snapshot('Remove item');S.custom=S.custom.filter(a=>a.id!==d.id);delete S.inv[d.id];S.alts=(S.alts||[]).filter(x=>x.id!==d.id);dropFromLadders(d.id);render();toast('Item removed',true)},
  fnToggle:d=>{S.fns[+d.idx].on=!S.fns[+d.idx].on;render()},
- fnDel:d=>{const f=S.fns[+d.idx];S.fns.splice(+d.idx,1);delete S.manual[f.id];render()},
+ fnDel:d=>{const f=S.fns[+d.idx];if(!f)return;snapshot('Remove function');S.fns.splice(+d.idx,1);for(const m of ['manual','contact','owner','mode','mon','tested','cad','trig'])delete S[m][f.id];render();toast('Function removed',true)},
  addFn:()=>{const n=$('newfn').value.trim();if(!n)return toast('Name the function first');const id='f'+Date.now();
   S.fns.push({id,name:n,type:$('newtype').value,on:true,custom:true,...(T().fnx?{pri:2,rto:'4 hours'}:{})});render();toast('Function added')},
  tab:d=>{S.tab=d.id;render()},
@@ -1065,15 +1103,15 @@ const ACT={
  ppImport:()=>{$('ppfile').value='';$('ppfile').click()},
  ppPdf:(d,el)=>exportPPPDF(el),
  ppCsv:()=>{dl(`Partner-Directory-${slug(S.who||T().label)}-${ppToday()}.csv`,buildPPCSV(),'text/csv;charset=utf-8');toast('Directory CSV downloaded. Public safety use only.')},
- ppDel:d=>{const i=+d.idx;if(PPDEL!==i){PPDEL=i;render();clearTimeout(ACT.ph);ACT.ph=setTimeout(()=>{PPDEL=-1;render()},5000);return}PPDEL=-1;const p=ppList().splice(i,1)[0];render();toast((p?p.org:'Partner')+' removed')},
+ ppDel:d=>{const k=d.k||'';if(PPDEL!==k){PPDEL=k;render();clearTimeout(ACT.ph);ACT.ph=setTimeout(()=>{PPDEL='';render()},5000);return}PPDEL='';const i=ppList().findIndex(p=>ppKey(p.org)===k);if(i<0)return;snapshot('Remove partner');const p=ppList().splice(i,1)[0];render();toast(p.org+' removed',true)},
  monOk:d=>{monSet(d.f,d.id);render()},
  monTrig:d=>{const o=monSet(d.f,d.id);const df=monDefault(asset(d.id));const cur=o.t||[...df.t];o.t=cur.includes(d.e)?cur.filter(x=>x!==d.e):[...cur,d.e];o.m='trig';if(o.rd===undefined)o.rd=df.rd||'15 minutes';render()},
  copy:()=>{const ta=$('out');ta.value=planText();try{navigator.clipboard.writeText(ta.value).then(()=>toast('Plan copied'),()=>{ta.select();toast('Selected. Press Ctrl/Cmd+C')})}catch(e){ta.select();toast('Selected. Press Ctrl/Cmd+C')}},
- clearSample:()=>{S=fresh();SAMPLEARM=false;render();window.scrollTo({top:0});toast('Sample cleared. Your plan is empty.')},
+ clearSample:()=>{snapshot('Clear sample');const keep=(S.partners||[]).filter(p=>!/^SAMPLE - /.test(p.org));S=fresh();S.partners=keep;SAMPLEARM=false;render();window.scrollTo({top:0});toast('Sample cleared. Your plan is empty.',true)},
  recoverExport:()=>{let raw=null;try{raw=localStorage.getItem('pace-snap-v5-'+TIER)}catch(e){}dl(`PACE-Snap-${slug(T().label)}-raw-data-${localDate()}.json`,raw||JSON.stringify(S),'application/json');toast('Raw data downloaded')},
  recoverReset:()=>{if(!RECOVERARM){RECOVERARM=true;showRecovery();clearTimeout(ACT.vh);ACT.vh=setTimeout(()=>{RECOVERARM=false;if(RECOVER===TIER)showRecovery()},5000);return}
   RECOVERARM=false;try{localStorage.removeItem('pace-snap-v5-'+TIER)}catch(e){}BAD=null;RECOVER=null;S=fresh();render();window.scrollTo({top:0});toast(T().label+' plan reset')},
- reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;S=fresh();render();window.scrollTo({top:0});toast('Plan cleared')}};
+ reset:()=>{if(!RESETARM){RESETARM=true;render();clearTimeout(ACT.rh);ACT.rh=setTimeout(()=>{RESETARM=false;render()},5000);return}RESETARM=false;snapshot('Start over');const keep=S.partners||[];S=fresh();S.partners=keep;render();window.scrollTo({top:0});toast(keep.length?'Plan cleared. Partner directory kept.':'Plan cleared',true)}};
 const CHG={
  
  swap:t=>{const f=curTab();const ids=[...ladderIds(f)];ids[+t.dataset.i]=t.value;S.manual[f]=ids;render()},
