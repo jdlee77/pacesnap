@@ -660,8 +660,8 @@ function parseCSV(txt){const rows=[];let row=[],f='',q=false,i=0;txt=String(txt)
   if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c;continue}
   if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
  if(f!==''||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()!==''))}
-/* Undo the spreadsheet-formula guard ('=..., '+...) the exporter adds. */
-const unguard=v=>/^'[=+\-@]/.test(v)?v.slice(1):v;
+/* Undo the spreadsheet-formula guard ('=..., '+..., '<TAB>...) that csvCell adds. */
+const unguard=v=>/^'[=+\-@\t\r]/.test(v)?v.slice(1):v;
 function ppParse(txt){const rows=parseCSV(txt);if(!rows.length)throw new Error('The file is empty');
  const H=rows[0].map(h=>h.trim().toLowerCase()),ix=Object.fromEntries(PP_COLS.map(c=>[c,H.indexOf(c)]));
  if(ix.schema<0||ix.organization<0||ix.rung<0||ix.contact_24_7<0)throw new Error('That is not a PACE Snap public safety contact sheet');
@@ -920,7 +920,9 @@ function loadFromText(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('Th
 /* Dry run: build the plan text and CSV for a cleaned plan in memory, so a file that would break the app is never stored. */
 function planWorks(k,p){const oT=TIER,oS=S,oA=AUTOS;try{TIER=k;S=p;SCEN=T().scen;ASSETS=T().assets;computeAutos();planText();buildCSV(true);return true}
  catch(e){console.error(e);return false}finally{TIER=oT;S=oS;SCEN=T().scen;ASSETS=T().assets;AUTOS=oA}}
-function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v)&&!/^\+[\d\s().-]+$/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+/* Spreadsheet formula guard (OWASP): prefix ' to every cell that starts with = + - @ TAB or CR, phone numbers included,
+   so Excel never evaluates one (it would turn +1-503-555-0123 into -1180). The partner importer removes it again (unguard). */
+function csvCell(v){v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function buildCSV(inc){const t=T(),G=gates(),ok=G.filter(g=>g.ok).length,ready=G.every(g=>g.ok),now=new Date().toISOString().slice(0,10);
  const H=['schema','exported','tier','plan_name','jurisdiction_or_region','prepared_by','plan_ready','gates_passed','gates_total','function','function_type','priority_tier','rto','reach_out_point','rung','asset','failure_paths','mode','monitoring','monitor_triggers','ready_within','schedule','last_tested','test_cadence','step_down_trigger','contact','answered_by','note'];
  const base=[ 'pace-snap-csv-1',now,t.label,S.who,S.base,inc?S.by:'',ready?'yes':'no',ok,G.length];
